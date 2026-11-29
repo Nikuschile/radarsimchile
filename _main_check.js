@@ -9,9 +9,11 @@ const PROFILES={
   tab11 :{w:300,rose:176},
   pc    :{w:300,rose:180},
   live  :{w:300,rose:180},
+  real  :{w:300,rose:180},
 };
 let curDevice='tablet';
 let liveMode=false; // true = entered via LIVE card (no simulated traffic)
+let realMode=false; // true = ejercicio REAL: captura Mode S única, luego simulación
 
 /** Activa/desactiva la capa TMA desde el menú de inicio (antes de elegir sector). */
 function toggleDevTMA(which){
@@ -26,11 +28,13 @@ function toggleDevTMA(which){
 function selectDevice(d){
   curDevice=d;
   liveMode=(d==='live');
+  realMode=(d==='real');
+  const loadAdsbBtn=document.getElementById('loadAdsbBtn');if(loadAdsbBtn)loadAdsbBtn.style.display=realMode?'inline-block':'none';
   document.getElementById('devModal').style.display='none';
   document.getElementById('app').style.display='block';
   const p=PROFILES[d]||PROFILES.pc;
   document.getElementById('sidebar').style.width=p.w+'px';
-  const lbl={phone:'CELULAR',tablet:'SECTOR G',tab11:'TABLET 11-12',pc:'SECTOR E',live:'LIVE ADS-B'};
+  const lbl={phone:'CELULAR',tablet:'SECTOR G',tab11:'TABLET 11-12',pc:'SECTOR E',live:'LIVE ADS-B',real:'REAL · MODE S'};
   // Tablet/PC: alcance fijo 40 NM centrado en SCEL (ARP en 0,0)
   if(d==='tablet'||d==='tab11'||d==='pc'){currentScale=SCALE_NM;panX=0;panY=0;updateRangeLabel();}
   // Fullscreen automático al seleccionar dispositivo (elimina marcos en Google Sites)
@@ -51,6 +55,15 @@ function selectDevice(d){
     setTimeout(()=>{
       if(!liveEnabled)toggleLive();
     },800);
+  }else if(realMode){
+    // REAL: una sola captura Mode S; después vuelan por STAR / instrucciones ATC.
+    aircraft=[];selected=-1;pendingHdg=null;deselect();
+    document.getElementById('tb-count').textContent='0';
+    document.getElementById('scenario').style.display='none';
+    document.getElementById('autoDepRow').style.display='none';
+    if(liveEnabled)toggleLive();
+    sysLog('SCEL · REAL · captura única MODE S en curso…');
+    startRealExercise();
   }else{
     document.getElementById('scenario').style.display='';
     // Tablet y PC arrancan con las SALIDAS SCEL disponibles (17R/17L/35)
@@ -103,6 +116,8 @@ function resetUiProfile(){
 function showDevModal(){
   // Stop LIVE if active when returning to device picker
   if(liveEnabled)toggleLive();
+  realMode=false;
+  const loadAdsbBtn=document.getElementById('loadAdsbBtn');if(loadAdsbBtn)loadAdsbBtn.style.display='none';
   document.getElementById('devModal').style.display='flex';
   document.getElementById('app').style.display='none';
 }
@@ -708,6 +723,36 @@ const APT_ELEV=1555, ILS_GS_ANGLE=3;
 const MAG_VAR=0.9; // Variación magnética (AIP Chile SCEL ADC: 0.9°E 2023)
 const SCEL_LAT=-33.3942, SCEL_LNG=-70.7856; // ARP coord (S°, W°)
 
+// ── AERÓDROMOS PRINCIPALES DE LA RED AIP CHILE ──────────────────────
+// ARP en DMS (cartilla entregada) → decimal → proyección local del radar.
+// SCEL NO se incluye: su símbolo de aeropuerto taparía la presentación radar.
+const AD_PRINCIPALES = [
+  ['SCES',26,18,41,69,45,55],
+  ['SCAR',18,20,55,70,20,19],
+  ['SCDA',20,32,7,70,10,53],
+  ['SCCF',22,30,0,68,54,11],
+  ['SCFA',23,26,40,70,26,42],
+  ['SCAT',27,15,42,70,46,45],
+  ['SCSE',29,54,59,71,11,58],
+  ['SCTB',33,27,25,70,32,50],
+  ['SCPD',33,7,3,70,41,2],
+  ['SCLC',33,22,51,70,34,56],
+  ['SCRG',34,10,30,70,46,32],
+  ['SCIC',34,58,0,71,12,59],
+  ['SCIE',36,46,17,73,3,45],
+  ['SCQP',38,55,33,72,39,5],
+  ['SCTE',41,26,20,73,5,38],
+  ['SCPQ',42,20,25,73,42,57],
+  ['SCCY',45,35,37,72,6,19],
+  ['SCBA',45,54,51,71,41,24],
+  ['SCCI',53,0,13,70,51,13]
+].map(function(r){
+  const lat=-(r[1]+r[2]/60+r[3]/3600), lon=-(r[4]+r[5]/60+r[6]/3600);
+  return {id:r[0],lat:lat,lon:lon,
+    x:(lon-SCEL_LNG)*60*Math.cos(SCEL_LAT*Math.PI/180),
+    y:(lat-SCEL_LAT)*60};
+});
+
 // ─────────────────────────────────────────────────────────────
 //  LAT/LONG — coordenada exacta bajo el cursor
 //  Usa la MISMA inversa del motor (screenToNM) y las MISMAS
@@ -1232,13 +1277,14 @@ const HOLD_PATTERNS = {
     name: 'KADAK'
   },
   VTN: {
+    // VENTANAS (VOR VTN) — patrón publicado AIP Chile
     fix: {x:NAVAIDS.VOR_VTN.x, y:NAVAIDS.VOR_VTN.y},
-    inbound: 175,
-    turn: 'right',
-    leg: 4,           // 1 min a 210 kt → 4 NM
-    alt: 9500,
-    spd: 210,
-    name: 'VTN'
+    inbound: 107,     // tramo de acercamiento 107° (publicado)
+    turn: 'left',     // virajes a la IZQUIERDA (publicado)
+    leg: 7,           // tramo de alejamiento 287° por 7 NM (publicado)
+    alt: 11000,       // nivel mínimo de espera FL110 (publicado)
+    spd: 230,         // CAT C/D entre FL100 y FL140 (ICAO)
+    name: 'VENTANAS'
   },
   TEGEB: {
     fix: WPT.TEGEB,
@@ -1718,8 +1764,40 @@ const MRVAC_SECTOR_MINS = {
 // Aplicar la cartilla a los sectores ya cargados (los valores de la carta
 // son la referencia para el campo `alt` de cada sector).
 Object.keys(SECTOR_MIN).forEach(function(k){
-  if(MRVAC_SECTOR_MINS[k]) SECTOR_MIN[k].alt=MRVAC_SECTOR_MINS[k];
+  if(MRVAC_SECTOR_MINS[k]&&!SECTOR_MIN[k].altEdited) SECTOR_MIN[k].alt=MRVAC_SECTOR_MINS[k];
 });
+
+// ── MSAW — mínimo de sector aplicable en una posición ──────────────
+// Convierte la cota MRVAC a pies. Los rangos (GND-FL050/FL075,
+// FL100-FL070) quedan SIN valor numérico hasta definir su MRVAC.
+function _msawFt(v){
+  if(v==null)return null;
+  const t=String(v).trim();
+  let m=t.match(/^FL\s*(\d{2,3})$/i);
+  if(m)return parseInt(m[1],10)*100;
+  m=t.match(/^(\d+(?:\.\d+)?)\s*['’]?$/);
+  if(m)return Math.round(parseFloat(m[1]));
+  return null;
+}
+function _msawInPoly(x,y,vs){
+  if(!vs||vs.length<3)return false;
+  let inside=false;
+  for(let i=0,j=vs.length-1;i<vs.length;j=i++){
+    const xi=vs[i].x,yi=vs[i].y,xj=vs[j].x,yj=vs[j].y;
+    if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;
+  }
+  return inside;
+}
+function _msawMinAt(x,y){
+  let min=null;
+  Object.values(SECTOR_MIN).forEach(function(z){
+    const ft=_msawFt(z.alt||MRVAC_SECTOR_MINS[z.name]);
+    if(ft==null||!_msawInPoly(x,y,z.vertices))return;
+    if(min==null||ft>min)min=ft;
+  });
+  return min;
+}
+
 
 // ════════════════════════════════════════════════════
 //  SECTORES DE CONTROL — dibujados por el controlador
@@ -1807,7 +1885,7 @@ const AWY={},RWY={},STAR_ENTRY_ALT={};
   }
   function _apply(_d){
     if(Array.isArray(_d.mrvac)){
-      _replace(SECTOR_MIN,_d.mrvac,function(z){return{key:z.name,val:{name:z.name,alt:z.alt||MRVAC_SECTOR_MINS[z.name]||'',fill:z.fill||'rgba(0,180,90,.02)',stroke:z.stroke||'rgba(0,200,100,.35)',vertices:(z.vertices||[]).map(function(v){return{x:v[0],y:v[1]};})}};});
+      _replace(SECTOR_MIN,_d.mrvac,function(z){return{key:z.name,val:{name:z.name,alt:z.altEdited?z.alt:(z.alt||MRVAC_SECTOR_MINS[z.name]||''),altEdited:!!z.altEdited,fill:z.fill||'rgba(0,180,90,.02)',stroke:z.stroke||'rgba(0,200,100,.35)',vertices:(z.vertices||[]).map(function(v){return{x:v[0],y:v[1]};})}};});
     }
     if(Array.isArray(_d.zonas)){
       _replace(RESTRICTED,_d.zonas,function(z){return{key:z.name,val:{name:z.name,label:z.label||'',altLimit:z.altLimit||'',fill:z.fill||'rgba(180,100,40,.045)',stroke:z.stroke||'rgba(200,120,50,.6)',vertices:(z.vertices||[]).map(function(v){return{x:v[0],y:v[1]};})}};});
@@ -3437,7 +3515,9 @@ function processReportQueue(now){
 // ════════════════════════════════════════════════════
 const RC=document.getElementById('rc'),ctx=RC.getContext('2d');
 let W=0,H=0,CX=0,CY=0,DPR=1,SZ=0;
-let aircraft=[],selected=-1,paused=false,showMRVAC=true,showFLMinSec=false,showFixNames=true,showCOAST=false,showLPI=false,showMAP=false,showGMAP=false,showRWY17L=true,showRWY17R=true,showRT17R=true,showAwy=false,showSup=false;
+let aircraft=[],selected=-1,paused=false,showMRVAC=true,showFLMinSec=false,showFixNames=true,showAD=true,showCOAST=false,showLPI=false,showMAP=false,showGMAP=false,showRWY17L=true,showRWY17R=true,showRT17R=true,showAwy=false,showSup=false;
+// Fixes que SIGUEN existiendo en WPT/rutas pero cuyo nombre NO se dibuja (pedido del usuario)
+const HIDDEN_FIX_LABELS=new Set(['ANKES','RENCA']);
 // Tamaño de etiqueta radar: 1 (base) a 5 (5×) — controlado desde CONFIG → LABEL
 let labelScale=1;
 // Tamaño de símbolos y nombres de fixes: 1=100% ... 5=180%.
@@ -3446,7 +3526,7 @@ let btnScale=1.15; // base +15% (CONFIG → BUTTON); debe coincidir con --btn-sc
 // Color para líneas de mínimos de sector (cambiar aquí para configurar)
 const SECTOR_MIN_STROKE='rgba(160,185,200,.5)';
 let pendingHdg=null, hdgTurnDir=null; // hdgTurnDir: 'left'|'right'|null — sentido del viraje asignado
-let lastT=performance.now(),conflictPairs=[];
+let lastT=performance.now(),conflictPairs=[],msawPairs=[];
 let currentScale=SCALE_NM;
 let panX=0,panY=0,centerPickMode=false;
 // Touch state
@@ -5017,6 +5097,11 @@ function updateSB(){
   const starEl=document.getElementById('s-star');
   if(a.starName){starEl.textContent=a.starName;starEl.className='sbt-v';}
   else{starEl.textContent='───';starEl.className='sbt-v';}
+  const routeEl=document.getElementById('s-adsbroute');
+  if(routeEl){
+    const txt=a.routeText||_realRouteText(a.adsbRoute)||'───';
+    routeEl.textContent=txt;routeEl.title=txt;routeEl.className='sbt-v';
+  }
   const pv=document.getElementById('pv');
   if(pendingHdg!==null){pv.textContent=hdg3(pendingHdg)+'°';pv.className='pending-val';}
   else{pv.textContent='NINGUNO';pv.className='pending-val none';}
@@ -5762,7 +5847,22 @@ function update(dt){
       conflictPairs.push([ai,bj]);
     }
   }
-  document.getElementById('conflict-warn').style.display=conflictPairs.length?'':'none';
+  // ── STCA: campanilla de 4 tonos cortos al iniciarse el conflicto ──
+  if(conflictPairs.length){
+    const _now=performance.now();
+    if(!_stcaActive||(_now-_stcaLastBell)>20000){_stcaBell();_stcaLastBell=_now;}
+    _stcaActive=true;
+  }else{_stcaActive=false;}
+  document.getElementById('conflict-warn').style.display=conflictPairs.length?'inline':'none';
+  // ── MSAW: vigilancia de mínimos de sector ──
+  // En LOC/GS queda DESACTIVADO: la aeronave ya está en senda de planeo/LOC.
+  msawPairs=[];
+  alive.forEach(function(a){
+    if(a.locMode||a.gsMode)return;
+    const _min=_msawMinAt(a.x,a.y);
+    if(_min!=null&&a.alt<_min-200)msawPairs.push(aircraft.indexOf(a));
+  });
+  document.getElementById('msaw-warn').style.display=msawPairs.length?'inline':'none';
   document.getElementById('tb-count').textContent=alive.length;
   if(selected>=0&&selected<aircraft.length)updateSB();
 }
@@ -5954,7 +6054,7 @@ function drawRunways(){
         if(x<-20||x>W+20||y<-20||y>H+20)return;
         ctx.beginPath();ctx.arc(x,y,(i===pts.length-1?2.8:2.2)*DPR,0,Math.PI*2);
         ctx.fillStyle=style;ctx.fill();
-        if(showFixNames&&q.name){ctx.fillStyle=style;ctx.font=`${8*DPR*fixScale}px Share Tech Mono,monospace`;ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillText(q.name,x+4*DPR*fixScale,y-3*DPR*fixScale);}
+        if(showFixNames&&q.name&&!HIDDEN_FIX_LABELS.has(q.name)){ctx.fillStyle=style;ctx.font=`${8*DPR*fixScale}px Share Tech Mono,monospace`;ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillText(q.name,x+4*DPR*fixScale,y-3*DPR*fixScale);}
       });
     };
     // Arcos RF publicados: cada tramo gira a la derecha alrededor del centro
@@ -6027,6 +6127,31 @@ function drawNAVAIDs(){
     }
     ctx.restore();
   });
+}
+
+// ── Aeródromos principales de la red (símbolo AD + indicativo) ──
+function drawAD(){
+  if(!showAD)return;
+  const w2x=wx=>CX+(wx-panX)*nmPx(1);
+  const w2y=wy=>CY-(wy-panY)*nmPx(1);
+  ctx.save();
+  const r=4.2*DPR;
+  AD_PRINCIPALES.forEach(function(ad){
+    const cx=w2x(ad.x),cy=w2y(ad.y);
+    if(cx<-40||cx>W+40||cy<-40||cy>H+40)return;
+    // Círculo con eje de pista y punto central: símbolo AD de la red
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.fillStyle='rgba(90,190,210,.10)';ctx.fill();
+    ctx.strokeStyle='rgba(120,215,230,.85)';ctx.lineWidth=1.3*DPR;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(cx-r*.55,cy+r*.55);ctx.lineTo(cx+r*.55,cy-r*.55);
+    ctx.strokeStyle='rgba(120,215,230,.7)';ctx.lineWidth=1*DPR;ctx.stroke();
+    ctx.beginPath();ctx.arc(cx,cy,1.3*DPR,0,Math.PI*2);
+    ctx.fillStyle='rgba(150,235,245,.95)';ctx.fill();
+    ctx.font='bold '+(8.5*DPR)+'px Share Tech Mono,monospace';
+    ctx.fillStyle='rgba(140,225,235,.9)';ctx.textAlign='left';ctx.textBaseline='bottom';
+    ctx.fillText(ad.id,cx+r+2*DPR,cy-r-1*DPR);
+  });
+  ctx.restore();
 }
 
 // ── Restricted Zones (AIP Chile ENR 5.1 — Zonas P,R,D) ─
@@ -6299,6 +6424,7 @@ function drawWaypoints(){
     // SCSE fixes visibles con NAMES
     'ARSUS','ANDAK','KUGAP','KILIN',
     // ANKES: IAF de UMKAL7B/SIMOK6D/ASIMO5C/SABLA5A (el "ANKON" de las cartas)
+    // Símbolo visible; su rótulo se oculta con HIDDEN_FIX_LABELS.
     'ANKES']);
   // Rótulos 50 % más grandes (pedido del usuario 2026-10-23): 5.6 → 8.4 px
   const NAMED_BIG=new Set(['UMKAL','NEBEG','ALBAL','EROLO','ANKES']);
@@ -6324,7 +6450,7 @@ function drawWaypoints(){
     // Filtro solo para zona SCEL (<60 NM del aeropuerto): evita ocultar fixes
     // lejanos (p.ej. ANDAK en SCSE, y=189) que caen por casualidad en la misma
     // banda perpendicular al eje prolongado 17.
-    // ANKES queda EXENTO (pedido 2026-10-23): su rótulo grande sí debe verse.
+    // ANKES queda EXENTO del filtro de símbolos: el punto sigue visible, pero su rótulo está oculto.
     if(name!=='ANKES'&&Math.hypot(w.x,w.y)<60&&latToAxis(w)>=5.8&&latToAxis(w)<=7.8)return;
     const isNamed=NAMED.has(name);
 
@@ -6337,7 +6463,7 @@ function drawWaypoints(){
       ctx.fillStyle='rgba(255,200,0,.55)';ctx.fill();
       ctx.strokeStyle='rgba(255,215,0,.95)';ctx.lineWidth=2*DPR;ctx.stroke();
       ctx.shadowBlur=0;
-      if(showFixNames){
+      if(showFixNames&&!HIDDEN_FIX_LABELS.has(name)){
         ctx.fillStyle='rgba(255,220,80,1)';
          ctx.font=`bold ${5.6*DPR*fixScale}px Share Tech Mono,monospace`;ctx.textAlign='left';ctx.textBaseline='bottom';
          ctx.fillText('RENCA',cx+sz+3*DPR*fixScale,cy-1*DPR*fixScale);
@@ -6355,7 +6481,7 @@ function drawWaypoints(){
       ctx.fillStyle='rgba(255,160,40,.6)';ctx.fill();
       ctx.strokeStyle='rgba(255,170,50,.95)';ctx.lineWidth=1.8*DPR;ctx.stroke();
       ctx.shadowBlur=0;
-      if(showFixNames){
+      if(showFixNames&&!HIDDEN_FIX_LABELS.has(name)){
         ctx.fillStyle='rgba(255,180,80,1)';
          const bigFs=(NAMED_BIG.has(name)?8.4:5.6)*fixScale; // ×1.5 para UMKAL/NEBEG/ALBAL/EROLO/ANKES
          ctx.font=`bold ${bigFs*DPR}px Share Tech Mono,monospace`;ctx.textAlign='left';ctx.textBaseline='bottom';
@@ -6388,6 +6514,7 @@ function drawAC(){
     const pos=acXY(a);
     const isSel=a.sel,isLoc=a.locMode,isGs=a.gsMode;
     const isConf=conflictPairs.some(p=>p.includes(idx));
+    const isMsaw=msawPairs.includes(idx);
     // Color based on state — naranja NÍTIDO para TWR (handedOff)/APPR/GS (antes #853400 ilegible)
     const col=isGs?'#ff8c00':isLoc?'#00ff88':isSel?'#00e87a':(a.transferred||a.handedOff)?'#ff9d42':'#34a7e9';
 
@@ -6434,6 +6561,12 @@ function drawAC(){
       ctx.beginPath();ctx.arc(pos.x,pos.y,9*DPR,0,Math.PI*2);
       ctx.strokeStyle='rgba(255,68,68,.65)';ctx.lineWidth=1.3*DPR;ctx.stroke();
     }
+    // MSAW ring (ámbar discontinuo)
+    if(isMsaw){
+      ctx.save();ctx.setLineDash([2.5*DPR,2*DPR]);
+      ctx.beginPath();ctx.arc(pos.x,pos.y,11*DPR,0,Math.PI*2);
+      ctx.strokeStyle='rgba(255,184,32,.85)';ctx.lineWidth=1.3*DPR;ctx.stroke();ctx.restore();
+    }
 
     // LOC/GS ring
     if(isLoc||isGs){
@@ -6479,7 +6612,7 @@ function drawAC(){
     ctx.restore();
 
     // ── Thales/TopSky style data block ──────────────────
-    drawLabel(a,lbx,lby,isSel,isLoc||isGs,isConf,col);
+    drawLabel(a,lbx,lby,isSel,isLoc||isGs,isConf,isMsaw,col);
   }
 }
 
@@ -6496,7 +6629,7 @@ function sidLabelText(a){
   return(a.starName||'').replace(/_\d{2}[LR]$/,'');
 }
 
-function drawLabel(a,lbx,lby,isSel,isILS,isConf,col){
+function drawLabel(a,lbx,lby,isSel,isILS,isConf,isMsaw,col){
   const F0=14*DPR*labelScale,F1=11*DPR*labelScale,LH=F1*0.92,PAD=2.5*DPR*labelScale,BAR=F0*0.95;
   const isGs=a.gsMode;
 
@@ -6560,20 +6693,19 @@ function drawLabel(a,lbx,lby,isSel,isILS,isConf,col){
   const boxH=BAR+LH*(3+extraRows)+PAD;
   const bx=lbx,by=lby-BAR*.5;
 
-  // ── STCA warning banner (above the label) ────────────
-  if(isConf){
-    const stcaW=boxW*1.15;
-    const stcaH=BAR*0.85;
-    const stcaX=bx-(stcaW-boxW)/2;
-    const stcaY=by-stcaH-1.5*DPR;
-    ctx.fillStyle='rgba(220,30,30,.95)';
-    roundRect(ctx,stcaX,stcaY,stcaW,stcaH,1.5*DPR);ctx.fill();
-    ctx.strokeStyle='rgba(255,80,80,.8)';ctx.lineWidth=0.8*DPR;
-    roundRect(ctx,stcaX,stcaY,stcaW,stcaH,1.5*DPR);ctx.stroke();
+  // ── STCA / MSAW warning banners (above the label) ─────
+  const _warnH=BAR*0.85;
+  const _drawWarn=function(txt,y,fill,stroke){
+    const w=boxW*1.15,x=bx-(w-boxW)/2;
+    ctx.fillStyle=fill;roundRect(ctx,x,y,w,_warnH,1.5*DPR);ctx.fill();
+    ctx.strokeStyle=stroke;ctx.lineWidth=0.8*DPR;
+    roundRect(ctx,x,y,w,_warnH,1.5*DPR);ctx.stroke();
     ctx.fillStyle='#fff';ctx.font=`bold ${F1}px Share Tech Mono,monospace`;
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('⚠ STCA',stcaX+stcaW/2,stcaY+stcaH/2);
-  }
+    ctx.fillText(txt,x+w/2,y+_warnH/2);
+  };
+  if(isConf)_drawWarn('⚠ STCA',by-_warnH-1.5*DPR,'rgba(220,30,30,.95)','rgba(255,80,80,.8)');
+  if(isMsaw)_drawWarn('⚠ MSAW',by-(isConf?2*_warnH+3*DPR:_warnH+1.5*DPR),'rgba(200,120,0,.95)','rgba(255,184,32,.85)');
 
   // ── Shadow for readability ────────────────────────────
   ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=3*DPR;
@@ -7233,6 +7365,13 @@ function toggleFLMinSec(){
   const btn=document.getElementById('flminsecBtn');
   btn.classList.toggle('on',showFLMinSec);
   btn.classList.toggle('off',!showFLMinSec);
+  forceRedraw();
+}
+function toggleAD(){
+  showAD=!showAD;
+  const btn=document.getElementById('adBtn');
+  btn.classList.toggle('on',showAD);
+  btn.classList.toggle('off',!showAD);
   forceRedraw();
 }
 function toggleCoast(){
@@ -8042,6 +8181,11 @@ function frasesSave(){
 // ════════════════════════════════════════════════════
 const OFFLINE_KEY='SIMOK7B @';
 let _offData=null,_offSection='';
+// Conversión ARP SCEL ↔ lat/lon real (grados decimales)
+const OFF_COS=Math.cos(SCEL_LAT*Math.PI/180);
+function offXYToLL(x,y){return{lat:SCEL_LAT+(Number(y)||0)/60,lon:SCEL_LNG+(Number(x)||0)/(60*OFF_COS)};}
+function offLLToXY(lat,lon){return{x:(Number(lon)-SCEL_LNG)*60*OFF_COS,y:(Number(lat)-SCEL_LAT)*60};}
+function offNum(v,d){return Number(v||0).toFixed(d);}
 
 const OFF_SCHEMAS={
   mrvac:{title:'MRVAC — MÍNIMOS DE SECTOR',key:'name',preview:true,fields:[
@@ -8049,7 +8193,7 @@ const OFF_SCHEMAS={
     {f:'alt',label:'NIVEL MÍNIMO'},
     {f:'fill',label:'RELLENO (rgba)'},
     {f:'stroke',label:'BORDE (rgba)'},
-    {f:'vertices',label:'COORDENADAS x,y;x,y;…',type:'verts'}
+    {f:'vertices',label:'COORDENADAS (FILA / LAT / LON / X / Y)',type:'verts'}
   ]},
   zonas:{title:'ZONAS RESTRINGIDAS',key:'name',preview:true,fields:[
     {f:'name',label:'NOMBRE'},
@@ -8136,7 +8280,7 @@ function _offLoad(section,cb){
   }catch(e){finish(null);}
 }
 function _offFromBuiltins(section){
-  if(section==='mrvac')return Object.values(SECTOR_MIN).map(z=>({name:z.name,alt:z.alt||'',fill:z.fill||'',stroke:z.stroke||'',vertices:z.vertices.map(v=>[+v.x.toFixed(3),+v.y.toFixed(3)])}));
+  if(section==='mrvac')return Object.values(SECTOR_MIN).map(z=>({name:z.name,alt:z.alt||'',altEdited:!!z.altEdited,fill:z.fill||'',stroke:z.stroke||'',vertices:z.vertices.map(v=>[+v.x.toFixed(3),+v.y.toFixed(3)])}));
   if(section==='zonas')return Object.values(RESTRICTED).map(z=>({name:z.name,label:z.label||'',altLimit:z.altLimit||'',fill:z.fill||'',stroke:z.stroke||'',vertices:z.vertices.map(v=>[+v.x.toFixed(3),+v.y.toFixed(3)])}));
   if(section==='sectores')return Object.values(SECTORES).map(z=>({name:z.name,fill:z.fill||'',stroke:z.stroke||'',vertices:z.vertices.map(v=>[+v.x.toFixed(3),+v.y.toFixed(3)])}));
   if(section==='fixes')return Object.keys(WPT).map(k=>({fix:k,x:+WPT[k].x.toFixed(3),y:+WPT[k].y.toFixed(3),alt:WPT[k].alt||0,pron:FIX_PRON[k]||''}));
@@ -8166,7 +8310,7 @@ function _offRender(){
   else{list.innerHTML=arr.map((it,i)=>_offCard(it,i,sch)).join('');}
   list.insertAdjacentHTML('beforeend','<div style="text-align:center;margin-top:10px">'+
     '<button class="fr-btn" onclick="offAdd()">＋ AGREGAR</button> '+
-    '<button class="fr-btn save" onclick="offSave()">💾 GUARDAR datos_offline.json</button></div>');
+    '<button class="fr-btn save" onclick="offSave()">'+(_offSection==='mrvac'?'💾 GUARDAR EN ARCHIVO PRINCIPAL':'💾 GUARDAR datos_offline.json')+'</button></div>');
   // Vista previa gráfica del polígono (secciones con preview:true)
   if(sch.preview){
     list.querySelectorAll('canvas.off-prev').forEach(cv=>{
@@ -8177,6 +8321,7 @@ function _offRender(){
 }
 function _offCard(it,i,sch){
   const rows=sch.fields.map(f=>{
+    if(_offSection==='mrvac'&&f.f==='vertices')return _offVertTable(it,i);
     let v=it[f.f];
     if(f.type==='verts')v=(v||[]).map(p=>p.join(',')).join(';');
     if(f.type==='list')v=(v||[]).join(',');
@@ -8242,6 +8387,48 @@ function _offPreview(cv,it){
     ctx.fillText(String(i+1),px+2,py-2);
   });
 }
+/** Tabla fila/columna de vértices MRVAC: LAT/LON reales + X/Y NM del ARP. */
+function _offVertTable(it,i){
+  const vs=it.vertices||[];
+  const rows=vs.map((p,r)=>{
+    const ll=offXYToLL(p[0],p[1]);
+    const inp=(f,v,t)=>'<input type="text" value="'+v+'" data-i="'+i+'" data-r="'+r+'" data-f="'+f+'" onchange="offVertEdit(this)" title="'+t+'">';
+    return '<tr class="off-vt-row"><td style="width:26px;color:#8a6a20">'+(r+1)+'</td>'+
+      '<td>'+inp('lat',offNum(ll.lat,6),'Latitud decimal (negativo = Sur)')+'</td>'+
+      '<td>'+inp('lon',offNum(ll.lon,6),'Longitud decimal (negativo = Oeste)')+'</td>'+
+      '<td>'+inp('x',offNum(p[0],4),'X en NM desde el ARP SCEL')+'</td>'+
+      '<td>'+inp('y',offNum(p[1],4),'Y en NM desde el ARP SCEL')+'</td>'+
+      '<td style="width:34px"><button class="fr-btn" style="color:#ff4060;border-color:rgba(255,64,96,.35)" onclick="offVertDel('+i+','+r+')">✕</button></td></tr>';
+  }).join('');
+  return '<div class="fr-row" style="display:block"><label style="width:auto">COORDENADAS (FILA / LAT / LON / X / Y)</label>'+
+    '<div class="off-vt-note">LAT/LON en grados decimales (Sur/Oeste negativos). Editar LAT o LON recalcula X/Y; editar X o Y recalcula LAT/LON.</div>'+
+    '<table class="off-vt"><thead><tr><th>#</th><th>LAT (°)</th><th>LON (°)</th><th>X (NM)</th><th>Y (NM)</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>'+
+    '<button class="fr-btn" onclick="offVertAdd('+i+')">＋ FILA</button></div>';
+}
+function offVertEdit(inp){
+  const i=parseInt(inp.dataset.i),r=parseInt(inp.dataset.r),f=inp.dataset.f,v=parseFloat(inp.value);
+  const it=_offData[i];if(!it||!it.vertices||!it.vertices[r])return;
+  if(!Number.isFinite(v)){_offStatus('Coordenada inválida',true);return;}
+  const p=it.vertices[r],ll=offXYToLL(p[0],p[1]);
+  if(f==='lat')ll.lat=v;else if(f==='lon')ll.lon=v;else if(f==='x')p[0]=v;else if(f==='y')p[1]=v;
+  if(f==='lat'||f==='lon'){const xy=offLLToXY(ll.lat,ll.lon);p[0]=xy.x;p[1]=xy.y;}
+  const tr=inp.closest('tr');
+  const set=(k,val)=>{const el=tr.querySelector('input[data-f="'+k+'"]');if(el)el.value=val;};
+  const ll2=offXYToLL(p[0],p[1]);
+  set('lat',offNum(ll2.lat,6));set('lon',offNum(ll2.lon,6));set('x',offNum(p[0],4));set('y',offNum(p[1],4));
+  if(OFF_SCHEMAS[_offSection].preview){
+    const cv=document.querySelector('canvas.off-prev[data-i="'+i+'"]');if(cv)_offPreview(cv,it);
+  }
+}
+function offVertAdd(i){
+  const it=_offData[i];if(!it)return;
+  const vs=it.vertices||(it.vertices=[]);const last=vs[vs.length-1]||[0,0];
+  vs.push([last[0],last[1]]);_offRender();
+}
+function offVertDel(i,r){
+  const it=_offData[i];if(!it||!it.vertices)return;
+  it.vertices.splice(r,1);_offRender();
+}
 function offEdit(inp){
   const i=parseInt(inp.dataset.i),f=inp.dataset.f;
   const it=_offData[i];if(!it)return;
@@ -8254,6 +8441,7 @@ function offEdit(inp){
     return{fix:c[0].toUpperCase(),alt:parseInt(c[1])||0,spdMin:parseInt(c[2])||0,spdMax:parseInt(c[3])||0};
   }).filter(Boolean);
   else it[f]=inp.value;
+  if(_offSection==='mrvac'&&f==='alt')it.altEdited=true;
   // refrescar vista previa si la sección la tiene
   if(OFF_SCHEMAS[_offSection].preview){
     const cv=document.querySelector('canvas.off-prev[data-i="'+i+'"]');
@@ -8308,8 +8496,12 @@ function offSave(){
       body:JSON.stringify(full)
     }).then(r=>r.json()).then(res=>{
       if(res.ok){
-        _offStatus('💾 Guardado: '+res.archivo+' ('+total+' entradas). Recarga la página para aplicar.');
         sysLog('OFFLINE guardado → datos_offline.json');
+        if(_offSection==='mrvac'){
+          _offStatus('💾 Guardado datos_offline.json ('+total+' entradas). Grabando SECTOR_MIN en el archivo principal…');
+          return offSaveMain();
+        }
+        _offStatus('💾 Guardado: '+res.archivo+' ('+total+' entradas). Recarga la página para aplicar.');
       }else{
         _offStatus('✗ Error: '+(res.error||'desconocido'),true);
       }
@@ -8328,6 +8520,26 @@ function offSave(){
         _offStatus('✗ Error de red: '+e.message,true);
       }
     });
+  });
+}
+
+/** Graba el bloque SECTOR_MIN editado dentro de SCEL_ATC_Radar.html. */
+function offSaveMain(){
+  if(_offSection!=='mrvac')return Promise.resolve();
+  return fetch('/save/mrvac_html',{
+    method:'POST',
+    headers:{'Content-Type':'application/json; charset=utf-8'},
+    body:JSON.stringify({mrvac:_offData})
+  }).then(r=>r.json()).then(res=>{
+    if(res.ok){
+      _offStatus('💾 Guardado: datos_offline.json + '+res.archivo+' ('+res.sectores+' sectores MRVAC). Recarga la página para aplicar.');
+      sysLog('OFFLINE MRVAC → SECTOR_MIN grabado en SCEL_ATC_Radar.html');
+    }else{
+      _offStatus('✗ Error al grabar el HTML principal: '+(res.error||'desconocido'),true);
+    }
+  }).catch(e=>{
+    _offStatus('💾 JSON guardado. Para grabar en el HTML principal inicia el servidor local (servir.bat).',false);
+    sysLog('OFFLINE MRVAC: sin servidor — HTML principal no actualizado');
   });
 }
 
@@ -8819,7 +9031,8 @@ function tickScenario(){
   });
 
   // All flights spawned?
-  if(scenarioState.spawned>=scenarioState.total){
+  if(scenarioState.spawned>=scenarioState.total&&!scenarioState.doneLogged){
+    scenarioState.doneLogged=true;
     sysLog('✓ Escenario "'+scenarioState.name+'" completado — todos los vuelos activos');
   }
 }
@@ -8942,10 +9155,19 @@ function _normAC(ac){
     cs:(ac.flight||'').trim(),
     reg:ac.r||'', tipo:ac.t||'',
     alt:ac.alt_baro||ac.alt_baro_geom||ac.altitude||0,
+    altGeom:ac.alt_geom||0,
     spd:ac.gs||ac.tas||ac.ias||0,
+    gs:ac.gs||0, tas:ac.tas||0, ias:ac.ias||0,
     hdg:ac.track||ac.heading||ac.true_heading||0,
+    track:ac.track||0, trueHeading:ac.true_heading||0,
     lat:ac.lat, lon:ac.lon,
     squawk:ac.squawk||'', category:ac.category||'',
+    navQnh:ac.nav_qnh||0, navAltitudeMcp:ac.nav_altitude_mcp||0, navAltitudeFms:ac.nav_altitude_fms||0,
+    baroRate:ac.baro_rate||0, geomRate:ac.geom_rate||0,
+    emergency:ac.emergency||'', seen:ac.seen||0, seenPos:ac.seen_pos||0,
+    messages:ac.messages||0, rssi:ac.rssi||0, dst:ac.dst||0, dir:ac.dir||0,
+    ownOp:ac.ownOp||'', year:ac.year||'',
+    raw:ac,
     lblX:24, lblY:-42, // draggable label offset (larger match simulated)
     lastUpdate:Date.now()
   };
@@ -8957,35 +9179,42 @@ function _isBanned(label){return _banMap.has(label)&&Date.now()<_banMap.get(labe
 function _ban(label,ms){_banMap.set(label,Date.now()+ms);console.warn('[LIVE] banned '+label+' for '+Math.round(ms/1000)+'s');}
 
 // ─── Free public CORS proxies for ADSB (no Python server needed) ───
+// corsproxy.io ahora pide API key → no se usa. cors.lol es el primario.
 const _CORS_PROXIES = [
-  'https://corsproxy.io/?url=',
+  'https://api.cors.lol/?url=',
   'https://api.allorigins.win/raw?url=',
   'https://api.codetabs.com/v1/proxy?quest='
 ];
-/** Try to fetch ADSB data directly from browser using multiple proxies */
-async function _tryFetchADSB(url, label, timeoutMs=15000){
+/** Parse JSON directo o envuelto por r.jina.ai */
+function _parseAdsbText(txt){
+  try{return JSON.parse(txt);}catch(e){}
+  const m=String(txt).match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+  if(m){try{return JSON.parse(m[1]);}catch(e2){}}
+  return null;
+}
+/** Try to fetch ADSB data directly from browser using public CORS proxies. */
+async function _tryFetchADSB(url, label, timeoutMs=15000, attempts){
   if(_isBanned('direct-'+label)){return[];}
-  // 1) Try direct CORS fetch first
-  for(const attempt of ['direct',..._CORS_PROXIES]){
+  for(const attempt of (attempts||['jina','direct',..._CORS_PROXIES])){
     if(attempt!=='direct' && _isBanned(label+attempt)) continue;
     try{
       const ctrl=new AbortController();
       const tid=setTimeout(()=>ctrl.abort(),timeoutMs);
-      const fetchUrl=attempt==='direct'?url:attempt+encodeURIComponent(url);
-      const mode=attempt==='direct'?'cors':'same-origin';
-      const r=await fetch(fetchUrl,{signal:ctrl.signal,mode});
+      const fetchUrl=attempt==='direct'?url:(attempt==='jina'?('https://r.jina.ai/'+url):attempt+encodeURIComponent(url));
+      const r=await fetch(fetchUrl,{signal:ctrl.signal,mode:'cors',credentials:'omit'});
       clearTimeout(tid);
       if(r.ok){
-        const j=await r.json();
-        const list=j.ac||j.aircraft||j.states||[];
+        const txt=await r.text();
+        const j=_parseAdsbText(txt);
+        const list=j?(j.ac||j.aircraft||j.states||[]):[];
         if(list.length>0){
-          console.log(`[LIVE] ${attempt==='direct'?'direct':''} ${label}: ${list.length} aircraft`);
+          console.log(`[LIVE] ${attempt} ${label}: ${list.length} aircraft`);
           return list;
         }
       }
     }catch(e){
       if(attempt!=='direct'){_ban(label+attempt,30000);}
-      console.log(`[LIVE] ${attempt==='direct'?'direct':''} ${label}: ${e.message}`);
+      console.log(`[LIVE] ${attempt} ${label}: ${e.message}`);
     }
   }
   _ban('direct-'+label,30000);
@@ -9223,6 +9452,272 @@ async function fetchLiveAll(){
   liveFetchBusy=false;
 }
 
+
+// ════════════════════════════════════════════════════
+//  REAL — captura única MODE S → ejercicio simulado
+// ════════════════════════════════════════════════════
+let _realBusy=false;
+let _realLoadPoint=1;
+const REAL_LOAD_POINTS=[
+  {id:'SCEL',n:'SCEL',lat:-33.45,lon:-70.66,r:250},
+  {id:'COSTA',n:'COSTA',lat:-33.0,lon:-78.0,r:600},
+  {id:'CONCEPCION',n:'CONCEPCIÓN',lat:-36.8,lon:-73.1,r:300},
+  {id:'LA_SERENA',n:'LA SERENA',lat:-29.9,lon:-71.25,r:300},
+  {id:'SANTIAGO',n:'SANTIAGO',lat:-33.45,lon:-70.66,r:450}
+];
+const REAL_ROUTE_LOOKUPS_PER_LOAD=6;
+const _realRouteCache=new Map();
+function _realNextPoint(){
+  const p=REAL_LOAD_POINTS[_realLoadPoint%REAL_LOAD_POINTS.length];
+  _realLoadPoint=(_realLoadPoint+1)%REAL_LOAD_POINTS.length;
+  return p;
+}
+function _realPointUrl(p){return 'https://api.adsb.lol/v2/point/'+p.lat+'/'+p.lon+'/'+p.r;}
+function _realRoutePlace(p){
+  if(!p)return '';
+  const code=p.icao||p.iata||'';
+  const iata=p.iata&&p.iata!==code?'/'+p.iata:'';
+  const name=p.municipality||p.name||p.country||'';
+  return (code+iata+(name?' '+name:'')).trim();
+}
+function _realRouteText(fr){
+  if(!fr)return '';
+  const o=_realRoutePlace(fr.origin),d=_realRoutePlace(fr.destination);
+  return o&&d?o+' → '+d:'';
+}
+async function _realFetchRoute(callsign){
+  const cs=String(callsign||'').trim().toUpperCase();
+  if(!cs)return null;
+  if(_realRouteCache.has(cs))return _realRouteCache.get(cs);
+  let fr=null;
+  try{
+    const url='https://r.jina.ai/https://api.adsbdb.com/v0/callsign/'+encodeURIComponent(cs);
+    const ctrl=new AbortController();const tid=setTimeout(()=>ctrl.abort(),12000);
+    const r=await fetch(url,{signal:ctrl.signal,mode:'cors',credentials:'omit'});clearTimeout(tid);
+    if(r.ok){
+      const j=_parseAdsbText(await r.text());
+      const rf=j&&j.response&&j.response.flightroute;
+      if(rf)fr={origin:rf.origin||null,destination:rf.destination||null,airline:rf.airline||null,raw:rf};
+    }
+  }catch(e){}
+  _realRouteCache.set(cs,fr);
+  if(fr)console.log('[REAL] RUTA '+cs+' → '+_realRouteText(fr));
+  else console.log('[REAL] RUTA '+cs+' sin datos de ruta');
+  return fr;
+}
+/** Tipo de aeronave: usa el dato Mode S si viene; si no, infiere de la categoría. */
+function _realAcType(l){
+  const t=String(l.tipo||'').trim().toUpperCase();
+  if(t)return t;
+  const c=String(l.category||'').toUpperCase();
+  if(/A4|H/.test(c))return 'B77W';
+  if(/A3/.test(c))return 'A321';
+  if(/A2/.test(c))return 'B738';
+  if(/A1/.test(c))return 'C172';
+  if(/A5|R/.test(c))return 'EC35';
+  return 'B738';
+}
+/** STAR del ejercicio: punto de entrada más cercano y hacia delante del rumbo real. */
+function _realStarFor(x,y,hdg){
+  const h=d2r(hdg||0);let best=null,bs=Infinity;
+  Object.keys(STARS).forEach(function(k){
+    const w=STARS[k]&&STARS[k][0];if(!w)return;
+    const dx=w.x-x,dy=w.y-y,dist=Math.hypot(dx,dy);
+    const ahead=dx*Math.sin(h)+dy*Math.cos(h);
+    const score=dist-Math.max(0,ahead)*0.5;
+    if(score<bs){bs=score;best=k;}
+  });
+  return best?findStarKey(best):null;
+}
+/** Captura Mode S UNA VEZ desde la web pública — sin servidor local ni servir.bat. */
+async function fetchRealModeS(point,fast){
+  const pt=point||REAL_LOAD_POINTS[0];
+  const attempts=fast?['jina','direct']:null;
+  const tmo=fast?9000:20000;
+  liveStatus='CONNECTING';liveSource='MODE-S-WEB';
+  liveDebug.calls++;
+  liveMap.clear();liveHistory.clear();_cache.clear();_banMap.clear();liveAircraft=[];
+  const merged=new Map();
+  const addAds=list=>{
+    (list||[]).forEach(ac=>{
+      const n=_normAC(ac);
+      if(n.hex&&n.lat!=null&&n.lon!=null&&!merged.has(n.hex))merged.set(n.hex,n);
+    });
+  };
+  // 1) Una sola petición principal sobre el punto solicitado — jina.ai primero.
+  addAds(await _tryFetchADSB(_realPointUrl(pt),'real-'+pt.id,tmo,attempts));
+  // 2) Solo si no hay tráfico, ampliar hacia la costa.
+  if(merged.size===0&&pt.id!=='COSTA'){
+    addAds(await _tryFetchADSB(_realPointUrl(REAL_LOAD_POINTS[1]),'real-COSTA',tmo,attempts));
+  }
+  // 3) Último recurso: OpenSky (rectángulo Chile central). Solo en la captura inicial.
+  if(merged.size===0&&!fast){
+    const osUrl='https://opensky-network.org/api/states/all?lamin=-35&lamax=-32&lomin=-72&lomax=-69';
+    const states=await _tryFetchADSB(osUrl,'real-opensky',20000);
+    states.forEach(sv=>{
+      if(!Array.isArray(sv)||sv.length<11)return;
+      const ac={hex:(sv[0]||'').toLowerCase(),flight:(sv[1]||'').trim(),
+        lat:sv[6],lon:sv[5],alt_baro:sv[7]||0,gs:sv[9]||0,track:sv[10]||0,
+        squawk:sv[14]||'',r:'',t:''};
+      addAds([ac]);
+    });
+  }
+  const now=Date.now();
+  merged.forEach(ac=>{
+    const p=ll2xy(ac.lat,ac.lon);
+    if(Math.hypot(p.x,p.y)<800){
+      liveMap.set(ac.hex,Object.assign({},ac,{
+        x:p.x,y:p.y,cs:ac.cs||ac.hex.toUpperCase(),hex:ac.hex,
+        alt:ac.alt||0,hdg:ac.hdg||0,spd:ac.spd||0,
+        squawk:ac.squawk||'',tipo:ac.tipo||'',lastUpdate:now,lblX:24,lblY:-42
+      }));
+    }
+  });
+  liveAircraft=Array.from(liveMap.values());
+  liveStatus=liveAircraft.length?'OK':'EMPTY';
+  const badge=document.getElementById('liveBadge');if(badge)badge.style.display='none';
+  forceRedraw();
+  console.log('[REAL] MODE-S-WEB → '+liveAircraft.length+' aircraft (sin servidor)');
+  return liveAircraft.length;
+}
+/** Captura Mode S UNA VEZ y convierte cada vuelo en tráfico simulado completo. */
+async function startRealExercise(){
+  if(_realBusy)return;_realBusy=true;
+  const lab=document.getElementById('loadAdsbBtn');if(lab){lab.disabled=true;lab.textContent='CARGANDO…';}
+  try{
+    if(liveEnabled)toggleLive();
+    liveDebug.calls=0;liveDebug.ok=0;liveDebug.fail=0;liveDebug.cacheHits=0;liveDebug.lastLog=0;
+    sysLog('REAL · MODE S · detectando tráfico (una sola vez, sin servidor)…');
+    await fetchRealModeS();
+    _realLoadPoint=1; // el siguiente LOAD ADSB buscará otro punto
+    const snapshot=liveAircraft.slice();
+    // Cortar cualquier refresco LIVE: el ejercicio ya NO se actualiza del exterior.
+    if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
+    liveEnabled=false;liveAircraft=[];liveMap.clear();liveHistory.clear();_banMap.clear();_cache.clear();
+    const badge=document.getElementById('liveBadge');if(badge)badge.style.display='none';
+    const lb=document.getElementById('liveBtn');if(lb){lb.classList.remove('on');lb.classList.add('off');}
+    if(!snapshot.length){
+      sysLog('REAL · MODE S · sin tráfico detectado — el ejercicio no se inició');
+      alert('REAL: no se detectó tráfico Mode S. Revisa la conexión a internet y vuelve a intentar (no necesita servidor).');
+      return;
+    }
+    const now=new Date();
+    const hhmm=String(now.getUTCHours()).padStart(2,'0')+':'+String(now.getUTCMinutes()).padStart(2,'0');
+    setSimClockHHMM(hhmm);setSimSpeed(1);
+    aircraft=[];selected=-1;_liveSelected=-1;
+    const used=new Set(),flights=[];let routeLookups=0;
+    for(const l of snapshot){
+      const alt=Number(l.alt)||0;if(alt<1500)continue;
+      const hex=String(l.hex||'').toLowerCase();if(!hex)continue;
+      let cs=String(l.cs||hex.toUpperCase()).trim().toUpperCase().replace(/\s+/g,'');
+      if(!cs)cs=hex.toUpperCase()||'REAL';
+      if(used.has(cs))cs=cs+'-'+hex.slice(-4).toUpperCase();
+      used.add(cs);
+      const starKey=_realStarFor(l.x,l.y,l.hdg||0);
+      if(!starKey||!STARS[starKey])continue;
+      const gs=Math.max(120,Number(l.spd)||240);
+      const a=mkAC(cs,l.x,l.y,l.hdg||0,gs,alt,'arr');
+      a.acType=_realAcType(l);a.wtc=parseWtc(a.acType);a.perf=AC_PERF[a.acType]||AC_PERF._;
+      a.ssr=/^\d{4}$/.test(l.squawk||'')?l.squawk:genSsr();
+      a.hex=hex;a.realCaptured=true;a.adsb=Object.assign({},l);a.adsbLastUpdate=Date.now();
+      a.starName=starKey;a.route=STARS[starKey].slice();a.routeIdx=0;a.vectored=false;
+      a.cfl=Math.round(alt/100);a.assignedFL=a.cfl;a.selAlt=alt;a.tAlt=alt;
+      a.reqFL=a.cfl;a.entryTime=hhmm;
+      a.spd=gs;a.gspd=gs;a.tSpd=gs;a.ias=Math.round(tasToIas(gs,alt));
+      if(routeLookups<REAL_ROUTE_LOOKUPS_PER_LOAD&&!/^[0-9A-F]{6}$/.test(cs)){
+        routeLookups++;const fr=await _realFetchRoute(cs);
+        if(fr){a.adsbRoute=fr;a.routeText=_realRouteText(fr);}
+      }
+      aircraft.push(a);
+      flights.push({time:hhmm,callsign:cs,tipo:a.acType,starKey:starKey,alt:alt,spawned:true,hex:hex});
+    }
+    scenarioState={name:'REAL · MODE S '+hhmm,flights:flights,spawned:flights.length,total:flights.length,doneLogged:true};
+    updateScenarioBar();
+    const tb=document.getElementById('tb-count');if(tb)tb.textContent=aircraft.length;
+    forceRedraw();
+    sysLog('REAL · MODE S · '+aircraft.length+' vuelos capturados una sola vez SIN SERVIDOR · '+hhmm+'Z · STAR asignada por punto de entrada · ATC toma el control');
+  }catch(e){
+    console.error('[REAL]',e);sysLog('REAL · MODE S · error: '+e.message);
+  }finally{
+    _realBusy=false;
+    const lab=document.getElementById('loadAdsbBtn');if(lab){lab.disabled=false;lab.textContent='LOAD ADSB';}
+  }
+}
+/** Carga MÁS vuelos ADS-B en modo REAL sin reiniciar la simulación ni repetir vuelos. */
+async function loadMoreAdsb(){
+  if(!realMode){sysLog('LOAD ADSB disponible solo en modo REAL');return;}
+  if(_realBusy){sysLog('LOAD ADSB: hay una carga en curso');return;}
+  _realBusy=true;
+  const btn=document.getElementById('loadAdsbBtn');
+  if(btn){btn.disabled=true;btn.textContent='CARGANDO…';}
+  try{
+    const pt=_realNextPoint();
+    sysLog('LOAD ADSB · buscando más vuelos en '+pt.n+' (sin repetir ni reiniciar ATC)…');
+    await fetchRealModeS(pt,true);
+    const snapshot=liveAircraft.slice();
+    liveEnabled=false;liveAircraft=[];liveMap.clear();liveHistory.clear();_banMap.clear();_cache.clear();
+    liveStatus='OFF';liveSource='';
+    const badge=document.getElementById('liveBadge');if(badge)badge.style.display='none';
+    const lb=document.getElementById('liveBtn');if(lb){lb.classList.remove('on');lb.classList.add('off');}
+    if(!snapshot.length){
+      sysLog('LOAD ADSB · '+pt.n+' · sin tráfico detectado — la simulación sigue igual');
+      console.log('[REAL] LOAD ADSB '+pt.n+' → sin tráfico');
+      forceRedraw();updateSB();return;
+    }
+    if(!scenarioState)scenarioState={name:'REAL · ADSB '+getCurrentTimeHHMM(),flights:[],spawned:0,total:0,doneLogged:true};
+    const byHex=new Map(),byCs=new Map();
+    aircraft.forEach(function(a){
+      if(a&&a.hex)byHex.set(String(a.hex).toLowerCase(),a);
+      if(a&&a.id)byCs.set(String(a.id).toUpperCase(),a);
+    });
+    let added=0,updated=0,routeLookups=0;
+    for(const l of snapshot){
+      const alt=Number(l.alt)||0;if(alt<1500)continue;
+      const hex=String(l.hex||'').toLowerCase();if(!hex)continue;
+      const cs=String(l.cs||hex.toUpperCase()).trim().toUpperCase().replace(/\s+/g,'')||hex.toUpperCase();
+      let a=byHex.get(hex)||byCs.get(cs);
+      if(a){
+        a.adsb=Object.assign({},a.adsb||{},l);
+        a.adsbLastUpdate=Date.now();
+        if(!a.routeText&&routeLookups<REAL_ROUTE_LOOKUPS_PER_LOAD&&!/^[0-9A-F]{6}$/.test(cs)){
+          routeLookups++;const fr=await _realFetchRoute(cs);
+          if(fr){a.adsbRoute=fr;a.routeText=_realRouteText(fr);}
+        }
+        updated++;continue;
+      }
+      const starKey=_realStarFor(l.x,l.y,l.hdg||0);
+      if(!starKey||!STARS[starKey])continue;
+      const gs=Math.max(120,Number(l.spd)||240);
+      const na=mkAC(cs,l.x,l.y,l.hdg||0,gs,alt,'arr');
+      na.acType=_realAcType(l);na.wtc=parseWtc(na.acType);na.perf=AC_PERF[na.acType]||AC_PERF._;
+      na.ssr=/^\d{4}$/.test(l.squawk||'')?l.squawk:genSsr();
+      na.hex=hex;na.realCaptured=true;na.adsb=Object.assign({},l);na.adsbLastUpdate=Date.now();
+      na.starName=starKey;na.route=STARS[starKey].slice();na.routeIdx=0;na.vectored=false;
+      na.cfl=Math.round(alt/100);na.assignedFL=na.cfl;na.selAlt=alt;na.tAlt=alt;na.reqFL=na.cfl;
+      na.entryTime=getCurrentTimeHHMM();
+      na.spd=gs;na.gspd=gs;na.tSpd=gs;na.ias=Math.round(tasToIas(gs,alt));
+      if(routeLookups<REAL_ROUTE_LOOKUPS_PER_LOAD&&!/^[0-9A-F]{6}$/.test(cs)){
+        routeLookups++;const fr=await _realFetchRoute(cs);
+        if(fr){na.adsbRoute=fr;na.routeText=_realRouteText(fr);}
+      }
+      aircraft.push(na);byHex.set(hex,na);byCs.set(cs,na);
+      scenarioState.flights.push({time:na.entryTime,callsign:cs,tipo:na.acType,starKey:starKey,alt:alt,spawned:true,hex:hex});
+      scenarioState.total=scenarioState.flights.length;scenarioState.spawned=scenarioState.total;scenarioState.doneLogged=true;
+      added++;
+    }
+    updateScenarioBar();
+    const tb=document.getElementById('tb-count');if(tb)tb.textContent=aircraft.filter(function(x){return !x.landed;}).length;
+    forceRedraw();updateSB();
+    if(document.getElementById('planPopup')?.style.display==='block')renderPlanPopup();
+    sysLog('LOAD ADSB · '+pt.n+' · '+added+' nuevos vuelos · '+updated+' actualizados · ATC continúa sin reinicio');
+    console.log('[REAL] LOAD ADSB '+pt.n+' → +'+added+' nuevos / '+updated+' actualizados / '+aircraft.length+' total');
+  }catch(e){
+    console.error('[REAL] LOAD ADSB',e);sysLog('LOAD ADSB · error: '+e.message);
+  }finally{
+    _realBusy=false;
+    if(btn){btn.disabled=false;btn.textContent='LOAD ADSB';}
+  }
+}
 // ─── Draw LIVE aircraft ───
 function drawLiveAircraft(){
   if(!liveEnabled)return;
@@ -9398,7 +9893,7 @@ function toggleLive(){
     liveDebug.calls=0;liveDebug.ok=0;liveDebug.fail=0;liveDebug.cacheHits=0;liveDebug.lastLog=0;
     if(!LIVE_PROXY){
       liveStatus='NO-PROXY';
-      sysLog('LIVE ADS-B: activado SIN SERVIDOR — usando CORS proxies públicos (adsb.lol + OpenSky)');
+      sysLog('LIVE ADS-B: activado SIN SERVIDOR — usando cors.lol + adsb.lol + OpenSky');
       console.warn('[LIVE] ═══ SIN SERVIDOR ═══ usando CORS proxies públicos');
     }else{
       liveStatus='CONNECTING';
@@ -9975,14 +10470,38 @@ function _stableVoice(pool,key){
   _ttsVoiceCache[key]=v.voiceURI||((v.name||'')+'|'+v.lang);
   return v;
 }
-function _nativeFemale(v){
-  const n=String((v&&v.name)||'').toLowerCase();
-  return /\b(female|woman|femen|maria|laura|ana|marta|clara|sofia|soledad|elena|paula|carmen|lucia|natalia|jenny|samantha|aria|alexa|eva|victoria|patricia|lorena|rosa|antonia|elvira)\b/.test(n);
+function _voiceGender(v){
+  const s=String((v&&v.name)||(v&&v.voiceURI)||'').toLowerCase();
+  if(/\b(female|woman|femen|femenino|mujer)\b/.test(s))return 'f';
+  if(/\b(male|man|mascul|masculino|hombre)\b/.test(s))return 'm';
+  if(/\b(catalina|aria|jenny|ana|marta|clara|sofia|soledad|elena|paula|carmen|lucia|natalia|samantha|alexa|eva|victoria|patricia|lorena|rosa|antonia|elvira|dalia|paulina|carla|renata|zira|hazel|susan|ava|emma|michelle|kimberly|monica|sara|nora|alicia|veronica|helena|isabel|julia|lola|celia|irene|zoe|maria|laura)\b/.test(s))return 'f';
+  if(/\b(lorenzo|guy|george|mark|david|jorge|pablo|carlos|javier|diego|andres|alejandro|rafael|fernando|ignacio|mateo|lucas|martin|daniel|alex|ryan|brian|kevin|steve|michael|robert|john|james|william|richard|thomas|peter|paul|jose|manuel|antonio|francisco|juan|pedro|luis|miguel|julio|alberto)\b/.test(s))return 'm';
+  return '';
+}
+function _nativeFemale(v){return _voiceGender(v)==='f';}
+// Género ALEATORIO por piloto, fijado la primera vez que habla y reutilizado
+// durante toda la simulación. La semilla es el callsign, no el mensaje.
+const _pilotGenderCache=Object.create(null);
+function _pilotGender(seed){
+  const k=String(seed||'').toUpperCase()||'DEFAULT';
+  if(_pilotGenderCache[k])return _pilotGenderCache[k];
+  const g=Math.random()<0.5?'f':'m';
+  _pilotGenderCache[k]=g;
+  console.log('[TTS-GENDER] '+k+' → '+(g==='f'?'MUJER':'HOMBRE'));
+  return g;
+}
+/** Voz estable del género ya asignado al piloto, dentro del pool permitido. */
+function _pickGenderVoice(pool,gender,key){
+  if(!pool||!pool.length)return null;
+  const ranked=_rankVoices(pool);
+  const match=ranked.all.filter(v=>_voiceGender(v)===gender);
+  const use=match.length?match:ranked.all; // si el sistema no etiqueta género, usar el mejor disponible
+  return _stableVoice(use,key)||ranked.all[0]||null;
 }
 function _findTTSVoice(mode){
   const vv=_refreshVoices();
   const esNative=v=>LATAM_ES_LANG.test(v.lang)&&!/es[-_]?ES/i.test(v.lang)&&!/ga/i.test(v.lang);
-  const female=v=>_nativeFemale(v);
+  const female=v=>_voiceGender(v)==='f';
   const pickLatam=()=>
     vv.find(v=>/^es[-_]419/i.test(v.lang)&&female(v))||
     vv.find(v=>/^es[-_]419/i.test(v.lang))||
@@ -10026,11 +10545,13 @@ function _voiceScore(v){
   if(v&&v.localService===false)s+=10;               // online > motor local antiguo
   if(/pablo|elvira|dalia|jorge|paulina|carla|renata/i.test(n))s+=12; // voces modernas es
   if(/sabina|carlos/i.test(n))s-=40;                // TTS5 viejo (robótico)
-  if(/^es[-_]419/i.test(l))s+=12;
-  else if(/^es[-_](CL|MX|AR|CO|PE)/i.test(l))s+=10;
+  if(/^es[-_](MX|CL)/i.test(l))s+=16;               // acento MX/CL preferido
+  else if(/^es[-_]419/i.test(l))s+=12;
+  else if(/^es[-_](AR|CO|PE|UY|EC|BO|PY|CR|PA|DO|GT|HN|SV|NI)/i.test(l))s+=8;
   else if(/^es/i.test(l))s+=4;
   if(/es[-_]ES/i.test(l))s-=80;                     // nunca España (policy del sim)
   if(/^ga/i.test(l))s-=100;
+  if(/^en[-_]GB/i.test(l))s-=100;                   // nunca inglés UK
   return s;
 }
 /** Pool ordenado por calidad + "top tier" (las mejores, para elegir entre ellas). */
@@ -10073,6 +10594,28 @@ function _radioClick(vol){
     src.connect(bp);bp.connect(g);g.connect(ctx.destination);src.start();
   }catch(e){}
 }
+// ── Campanilla STCA: cuatro tonos cortos (WebAudio, sin archivos) ──
+let _stcaActive=false,_stcaLastBell=0;
+function _stcaBell(){
+  try{
+    if(!_sfxCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;_sfxCtx=new AC();}
+    if(_sfxCtx.state==='suspended')_sfxCtx.resume();
+    const c=_sfxCtx,t0=c.currentTime+0.01;
+    for(let i=0;i<4;i++){
+      const t=t0+i*0.17;
+      // Dos parciales con decaimiento exponencial = timbre de campanilla
+      [[880,0.16],[1760,0.055]].forEach(function(p){
+        const o=c.createOscillator(),g=c.createGain();
+        o.type='sine';o.frequency.setValueAtTime(p[0],t);
+        g.gain.setValueAtTime(0.0001,t);
+        g.gain.exponentialRampToValueAtTime(p[1],t+0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+0.115);
+        o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.12);
+      });
+    }
+  }catch(e){}
+}
+
 // ¿Hay una cadena TTS en curso (hablando o entre frases)? Para no solapar
 // reportes de entrada con los 110 ms de pausa entre chunks.
 let _ttsChainActive=false;
@@ -10093,7 +10636,8 @@ function _ttsSpeakSystem(text,spanish,_retry,neutral,seedId){
   try{synth.cancel();}catch(e){}
   const vv=_refreshVoices();
   const spd=_ttsSpeedMult();
-  const seed=_voiceSeed(seedId||_spkIcao||text);
+  const speakerKey=seedId||_spkIcao||'DEFAULT';
+  const seed=_voiceSeed(speakerKey);
   const seedH=_hashStr(seed);
   // Prosodia estable POR HABLANTE: cada piloto suena distinto (timbre/rutina)
   // pero siempre igual en toda la sesión.
@@ -10104,35 +10648,36 @@ function _ttsSpeakSystem(text,spanish,_retry,neutral,seedId){
   const enPool=vv.filter(v=>/^en[-_]US/i.test(v.lang));
   let sv=null,pv=null,baseRate,basePitch,lang;
   if(spanish){
-    const vMode=_speechVoiceModeForId(seedId||_spkIcao||'');
+    const vMode=_speechVoiceModeForId(speakerKey);
     // SIEMPRE español latinoamericano (es-419/CL/MX/LATAM), hombre o mujer.
     // NUNCA voces de España (es-ES): también para carriers ES (IBE) → misma voz LATAM.
-    const pool=esLatamPool.length?esLatamPool:esPool; // fallback: cualquier español que NO sea es-ES
-    // Elegir por CALIDAD dentro del mejor nivel (naturales/online primero)
+    // Acentos: primero México/Chile, luego es-419 y el resto de Latinoamérica.
+    const preferred=esLatamPool.filter(v=>/^es[-_](MX|CL)/i.test(v.lang));
+    const pool=preferred.length?preferred:(esLatamPool.length?esLatamPool:esPool);
+    const gender=_pilotGender(seed);
     const ranked=_rankVoices(pool);
-    // Voz fijada a mano en el panel VOZ (si existe): tiene prioridad sobre el azar del hablante.
-    // El selector VOZ ES no puede forzar una voz de Espana: incluso si quedo
-    // guardada una preferencia antigua de Google es-ES, se ignora y se usa
-    // solamente una voz latinoamericana.
-    const prefEs=VOZ.pref('es'),prefV=prefEs?vv.find(x=>String(x.voiceURI||x.name)===prefEs&&LATAM_ES_LANG.test(x.lang)):null;
-    sv=prefV||_stableVoice(ranked.top,'es:'+seed)||_findTTSVoice(vMode==='cl'?'cl':vMode==='mx'?'mx':'latam')||ranked.all[0];
-    if(!sv){console.warn('[TTS] sin voz latina disponible (es-419/CL/MX/LATAM) · voces es sin es-ES='+esPool.length);return;}
+    // La preferencia manual del panel solo se respeta si coincide con el género
+    // ya asignado al piloto; nunca puede forzar es-ES ni cambiar su voz.
+    const prefEs=VOZ.pref('es'),prefV=prefEs?vv.find(x=>String(x.voiceURI||x.name)===prefEs&&LATAM_ES_LANG.test(x.lang)&&_voiceGender(x)===gender):null;
+    sv=prefV||_pickGenderVoice(pool,gender,'es:'+seed+':'+gender)||_findTTSVoice(vMode==='cl'?'cl':vMode==='mx'?'mx':'latam')||ranked.all[0];
+    if(!sv){console.warn('[TTS] sin voz latina disponible (MX/CL/419/LATAM) · voces es sin es-ES='+esPool.length);return;}
     lang='es-419';
     baseRate=(neutral?0.95:0.93)*spd*spkRateVar;
     basePitch=0.95+(spkPitchVar-0.97); // rango ~0.90–1.02
-    console.log('[TTS-VOICE] ESPAÑOL ('+vMode+') → voice="'+(sv.name||sv.lang)+'" lang="'+sv.lang+'" score='+_voiceScore(sv));
+    console.log('[TTS-VOICE] ESPAÑOL ('+vMode+' · '+(gender==='f'?'MUJER':'HOMBRE')+') → voice="'+(sv.name||sv.lang)+'" lang="'+sv.lang+'" score='+_voiceScore(sv));
   }else{
-    // Internacional: inglés nativo US, también por calidad
+    // Internacional: SOLO inglés US nativo (nunca en-GB), por calidad y género.
+    const gender=_pilotGender(seed);
     const ranked=_rankVoices(enPool);
-    const prefEn=VOZ.pref('en'),prefEnV=prefEn?vv.find(x=>String(x.voiceURI||x.name)===prefEn):null;
-    pv=prefEnV||_stableVoice(ranked.top,'en:'+seed)||ranked.all[0];
+    const prefEn=VOZ.pref('en'),prefEnV=prefEn?vv.find(x=>String(x.voiceURI||x.name)===prefEn&&/^en[-_]US/i.test(x.lang)&&_voiceGender(x)===gender):null;
+    pv=prefEnV||_pickGenderVoice(enPool,gender,'en:'+seed+':'+gender)||ranked.all[0];
     if(!pv){console.warn('[TTS] sin voz inglesa US nativa disponible');return;}
     lang='en-US';
     // Ingles ATC: cadencia serena y articulada, sin volverlo lento.
     // El 0.89 compensa el multiplicador global de velocidad (normalmente 1.10).
     baseRate=0.89*spd*spkRateVar;
     basePitch=0.92+(spkPitchVar-0.97);
-    console.log('[TTS-VOICE] INGLÉS → voice="'+(pv.name||pv.lang)+'" lang="'+pv.lang+'" score='+_voiceScore(pv));
+    console.log('[TTS-VOICE] INGLÉS ('+(gender==='f'?'MUJER':'HOMBRE')+') → voice="'+(pv.name||pv.lang)+'" lang="'+pv.lang+'" score='+_voiceScore(pv));
   }
   const uttVoice=sv||pv;
   const chunks=_splitChunks(text);
@@ -10218,8 +10763,8 @@ const VOZ=(function(){
   }
   async function speakAzure(text,spanish,seedId){
     if(!st.key)throw new Error('falta la clave Azure');
-    const h=_hashStr(String(seedId||''));
-    const voice=AZ[spanish?'es':'en'][(h%2)?'m':'f'];
+    const gender=_pilotGender(seedId||'');
+    const voice=AZ[spanish?'es':'en'][gender];
     const rate=Math.max(0.75,Math.min(1.35,_ttsSpeedMult()));
     const my=++gen,t0=performance.now();
     const res=await fetch('https://'+st.region+'.tts.speech.microsoft.com/cognitiveservices/v1',{method:'POST',
@@ -11751,7 +12296,7 @@ function frame(t){
   if(forceRedrawFlag||t-lastRenderT>=RADAR_REFRESH_MS){
     try{
       ctx.clearRect(0,0,W,H);
-      drawBG();drawMapBackground();drawGMAPBackground();drawGrid();drawRunways();drawNAVAIDs();drawRestrictedZones();drawTMA();drawTMA_SCSE();drawHolds();drawWaypoints();drawRoute();drawAC();
+      drawBG();drawMapBackground();drawGMAPBackground();drawGrid();drawRunways();drawNAVAIDs();drawAD();drawRestrictedZones();drawTMA();drawTMA_SCSE();drawHolds();drawWaypoints();drawRoute();drawAC();
       try{drawLiveAircraft();}catch(e){console.error('[LIVE] draw error:',e);}
       drawCoastline();drawLPIBorder();drawAirways();drawAirwaysSup();drawOverlay();
       lastRenderT=t;forceRedrawFlag=false;
@@ -11762,41 +12307,15 @@ function frame(t){
 // Clean coast data at startup (remove retrocesos/backtracking)
 if(typeof cleanCoastData==='function')cleanCoastData();
 
-// ─── LIVE self-test: verify proxy connectivity on startup ───
-(async function liveSelfTest(){
-  if(!LIVE_PROXY){
-    console.warn('[LIVE-TEST] SIN PROXY — no se puede verificar. Abre via el servidor local (servir.bat)');
-    return;
-  }
-  console.log('[LIVE-TEST] Verificando proxy en '+LIVE_PROXY+' ...');
-  try{
-    const testUrl='https://api.adsb.lol/v2/point/-33.45/-70.66/100';
-    const fetchUrl=LIVE_PROXY+encodeURIComponent(testUrl);
-    console.log('[LIVE-TEST] fetch='+fetchUrl);
-    const ctrl=new AbortController();
-    const tid=setTimeout(()=>ctrl.abort(),10000);
-    const r=await fetch(fetchUrl,{signal:ctrl.signal,mode:'same-origin'});
-    clearTimeout(tid);
-    console.log('[LIVE-TEST] HTTP '+r.status);
-    if(!r.ok){console.error('[LIVE-TEST] PROXY FALLÓ — HTTP '+r.status);return;}
-    const j=await r.json();
-    const count=(j.ac||[]).length;
-    console.log('[LIVE-TEST] ✓ Proxy OK — '+count+' aircraft within 100NM of Santiago');
-    if(count>0){
-      const ac=j.ac[0];
-      console.log('[LIVE-TEST] Sample: hex='+ac.hex+' cs='+(ac.flight||'')+' lat='+ac.lat+' lon='+ac.lon+' alt='+ac.alt_baro);
-    }
-  }catch(e){
-    console.error('[LIVE-TEST] ✗ Proxy FAILED:',e.message||e);
-  }
-})();
+// ─── LIVE self-test: sin consulta al arrancar (no consumir cuota del proxy) ───
+console.log('[LIVE-TEST] MODE-S WEB bajo demanda: REAL consultará al pulsarse (sin servidor)');
 
 // Arranque: tamaño del canvas correcto desde el primer frame
 resize();
 
 // ── Diagnóstico de archivos externos ───────────────────────────────
 // En GitHub Pages / Netlify tienen que estar TODOS los archivos junto al
-// index.html (callsign.xml, performance.xml, fraseologia_editada.json,
+// index.html (users.xml, callsign.xml, performance.xml, fraseologia_editada.json,
 // normativa.xml, datos_offline.json, border_xy.js, coast_xy_smooth.js), con el
 // mismo nombre y mayúsculas: el servidor distingue mayúsculas. Si alguno falta
 // el simulador sigue funcionando con los datos embebidos, pero avisa aquí.

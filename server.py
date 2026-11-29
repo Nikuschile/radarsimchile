@@ -5,6 +5,8 @@ Endpoints:
   GET /live/fr24                — Flightradar24 scraper (primary ~50-100 aircraft)
   GET /live/chile?lat=X&lon=Y  — adsb.lol fallback
   GET /proxy/<encoded-url>       — pass-through CORS proxy
+  POST /save/datos_offline       — guarda datos_offline.json (panel OFFLINE)
+  POST /save/mrvac_html          — graba SECTOR_MIN en SCEL_ATC_Radar.html
 
 Usage:
   python server.py
@@ -355,6 +357,71 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(json.dumps({'ok': True, 'archivo': 'datos_offline.json',
                                             'entradas': total}).encode(), 'OK')
                 print(f'[OFFLINE] Guardado datos_offline.json ({total} entradas)')
+            except Exception as e:
+                self._send_json(json.dumps({'ok': False, 'error': str(e)}).encode(), 'ERR')
+            return
+        if self.path == '/save/mrvac_html':
+            """Reescribe el bloque SECTOR_MIN del HTML principal con MRVAC editado."""
+            try:
+                ln = int(self.headers.get('Content-Length') or 0)
+                raw = self.rfile.read(ln) if ln > 0 else b''
+                data = json.loads(raw.decode('utf-8'))
+                mrvac = data.get('mrvac')
+                if not isinstance(mrvac, list):
+                    self._send_json(json.dumps({'ok': False, 'error': 'JSON inválido: falta "mrvac"'}).encode(), 'ERR')
+                    return
+                target = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'SCEL_ATC_Radar.html')
+                with open(target, 'rb') as f:
+                    blob = f.read()
+                bom = blob.startswith(b'\xef\xbb\xbf')
+                text = blob.decode('utf-8-sig')
+                eol = '\r\n' if '\r\n' in text else '\n'
+
+                def js(v):
+                    return json.dumps(str(v), ensure_ascii=False).replace('<', '\\u003c')
+
+                def num(v):
+                    try:
+                        x = float(v)
+                    except (TypeError, ValueError):
+                        x = 0.0
+                    t = ('%.5f' % x).rstrip('0').rstrip('.')
+                    return t if t else '0'
+
+                lines = ['const SECTOR_MIN = {']
+                for z in mrvac:
+                    name = str(z.get('name') or '')
+                    key = re.sub(r'[^A-Za-z0-9_]', '_', name)
+                    if not key or key[0].isdigit():
+                        key = 'S_' + key
+                    lines.append('  %s: {' % key)
+                    lines.append('    name: %s,' % js(name))
+                    lines.append('    alt: %s,' % js(z.get('alt') or ''))
+                    if z.get('altEdited'):
+                        lines.append('    altEdited: true,')
+                    lines.append('    fill: %s,' % js(z.get('fill') or 'rgba(0,180,90,.02)'))
+                    lines.append('    stroke: %s,' % js(z.get('stroke') or 'rgba(0,200,100,.35)'))
+                    lines.append('    vertices: [')
+                    for p in (z.get('vertices') or []):
+                        if isinstance(p, (list, tuple)) and len(p) >= 2:
+                            lines.append('      {x: %s, y: %s},' % (num(p[0]), num(p[1])))
+                    lines.append('    ]')
+                    lines.append('  },')
+                lines.append('};')
+                new_block = eol.join(lines)
+                pat = re.compile(r'const SECTOR_MIN = \{.*?\n\};', re.S)
+                if not pat.search(text):
+                    raise Exception('no se encontró el bloque SECTOR_MIN')
+                text2, n = pat.subn(lambda m: new_block, text, count=1)
+                if n != 1:
+                    raise Exception('bloque SECTOR_MIN ambiguo')
+                tmp = target + '.tmp'
+                with open(tmp, 'wb') as f:
+                    f.write((b'\xef\xbb\xbf' if bom else b'') + text2.encode('utf-8'))
+                os.replace(tmp, target)
+                self._send_json(json.dumps({'ok': True, 'archivo': 'SCEL_ATC_Radar.html',
+                                            'sectores': len(mrvac)}).encode(), 'OK')
+                print('[MRVAC] Guardado SECTOR_MIN en SCEL_ATC_Radar.html (%d sectores)' % len(mrvac))
             except Exception as e:
                 self._send_json(json.dumps({'ok': False, 'error': str(e)}).encode(), 'ERR')
             return

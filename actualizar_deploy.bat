@@ -33,6 +33,7 @@ copy /Y "%SRC%fraseologia_editada.json" "%DST%\" >nul
 copy /Y "%SRC%normativa.xml" "%DST%\" >nul
 copy /Y "%SRC%datos_offline.json" "%DST%\" >nul
 copy /Y "%SRC%ejercicio1_ejemplo.xml" "%DST%\" >nul
+copy /Y "%SRC%robots.txt" "%DST%\" >nul
 
 echo.
 echo  Deploy actualizado: %DST%
@@ -41,5 +42,11 @@ echo  1. Arrastra la CARPETA netlify-deploy completa a
 echo     https://app.netlify.com/drop
 echo  2. NO subas solo el HTML: faltarian coast_xy_smooth.js
 echo     y border_xy.js y el radar quedaria negro.
+echo.
+echo  AVISO DE SEGURIDAD:
+echo    Netlify/GitHub Pages son estaticos: el login de server.py NO
+echo    funciona ahi. El simulador queda publico. Si necesitas acceso
+echo    restringido usa Cloudflare Access, Netlify Identity o un proxy
+echo    con autenticacion. Revisa SECURITY_AUDIT.md.
 echo.
 pause

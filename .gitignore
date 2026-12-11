@@ -1,0 +1,21 @@
+# Credenciales y configuración privada
+private/
+.env
+*.env
+*.key
+*.pem
+
+# Artefactos de ejecución
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+
+# Material de trabajo que no debe publicarse
+radartraining-deploy.zip
+INFORME_REVISION.md
+TRASH/
+capturas/
+previews/
+tests/
+netlify-deploy/

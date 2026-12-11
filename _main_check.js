@@ -25,6 +25,20 @@ function toggleDevTMA(which){
   if(btn){btn.classList.toggle('on',showTMA);btn.classList.toggle('off',!showTMA);}
   sysLog('TMA SCIE: '+(showTMA?'capa activada':'capa oculta'));
 }
+/** Riel lateral: en tablet deja más radar; en teléfono arranca plegado. */
+function setLeftRail(collapsed,announce){
+  const app=document.getElementById('app');if(!app)return;
+  app.classList.toggle('rail-collapsed',!!collapsed);
+  const b=document.getElementById('railBtn');
+  if(b){b.classList.toggle('on',!collapsed);b.setAttribute('aria-pressed',String(!collapsed));}
+  if(announce){try{sysLog(collapsed?'PANEL · capas ocultas · radar a pantalla completa':'PANEL · capas visibles');}catch(e){}}
+  try{resize();forceRedraw();}catch(e){}
+  setTimeout(function(){try{resize();forceRedraw();}catch(e){}},340);
+}
+function toggleLeftRail(){
+  const app=document.getElementById('app');if(!app)return;
+  setLeftRail(!app.classList.contains('rail-collapsed'),true);
+}
 function selectDevice(d){
   curDevice=d;
   liveMode=(d==='live');
@@ -32,6 +46,7 @@ function selectDevice(d){
   const loadAdsbBtn=document.getElementById('loadAdsbBtn');if(loadAdsbBtn)loadAdsbBtn.style.display=realMode?'inline-block':'none';
   document.getElementById('devModal').style.display='none';
   document.getElementById('app').style.display='block';
+  setLeftRail(Math.min(window.innerWidth,window.innerHeight)<700,false);
   const p=PROFILES[d]||PROFILES.pc;
   document.getElementById('sidebar').style.width=p.w+'px';
   const lbl={phone:'CELULAR',tablet:'SECTOR G',tab11:'TABLET 11-12',pc:'SECTOR E',live:'LIVE ADS-B',real:'REAL · MODE S'};
@@ -1734,6 +1749,70 @@ const SECTOR_MIN = {
       {x: 10.675, y: -6.848},
     ]
   },
+  ALBAL1: {
+    name: 'ALBAL1',
+    alt: 'FL160',
+    fill: 'rgba(0,120,60,.03)',
+    stroke: 'rgba(0,170,80,.5)',
+    vertices: [
+      {x: 17.062, y: -32.581},
+      {x: 25.926, y: -35.198},
+      {x: 25.954, y: -58.565},
+      {x: 14.196, y: -58.615},
+    ]
+  },
+  ALBAL2: {
+    name: 'ALBAL2',
+    alt: 'FL190',
+    fill: 'rgba(0,120,60,.03)',
+    stroke: 'rgba(0,170,80,.5)',
+    vertices: [
+      {x: 25.926, y: -35.198},
+      {x: 25.954, y: -58.565},
+      {x: 30.935, y: -58.515},
+      {x: 30.963, y: -36.615},
+    ]
+  },
+  ALBAL3: {
+    name: 'ALBAL3',
+    alt: 'FL200',
+    fill: 'rgba(0,120,60,.03)',
+    stroke: 'rgba(0,170,80,.5)',
+    vertices: [
+      {x: 47.202, y: -40.515},
+      {x: 30.963, y: -36.615},
+      {x: 30.935, y: -58.515},
+      {x: 37.935, y: -58.581},
+    ]
+  },
+  COBRE1: {
+    name: 'COBRE1',
+    alt: 'FL165',
+    fill: 'rgba(0,120,60,.03)',
+    stroke: 'rgba(0,170,80,.5)',
+    vertices: [
+      {x: 6.709, y: -81.298},
+      {x: 6.668, y: -70.431},
+      {x: 14.196, y: -58.615},
+      {x: 25.954, y: -58.565},
+      {x: 14.168, y: -78.381},
+      {x: 14.571, y: -80.365},
+    ]
+  },
+  COBRE2: {
+    name: 'COBRE2',
+    alt: 'FL190',
+    fill: 'rgba(0,120,60,.03)',
+    stroke: 'rgba(0,170,80,.5)',
+    vertices: [
+      {x: 37.935, y: -58.581},
+      {x: 30.935, y: -58.515},
+      {x: 25.954, y: -58.565},
+      {x: 14.168, y: -78.381},
+      {x: 14.571, y: -80.365},
+      {x: 27.805, y: -76.631},
+    ]
+  },
 };
 
 // ── MÍNIMOS DE SECTOR — cartilla MRVAC SCEL ─────────────────────────────
@@ -1744,18 +1823,17 @@ const SECTOR_MIN = {
 // geometría: al añadir un sector nuevo a SECTOR_MIN (o en el editor OFFLINE
 // sin alt) el campo `alt` se rellena automáticamente desde aquí.
 const MRVAC_SECTOR_MINS = {
-  // ── Ya tienen geometría en SECTOR_MIN (21) ──
+  // ── Ya tienen geometría en SECTOR_MIN (26) ──
   CHAPE:'7000\'', UKL1:'FL110', UKL2:'FL150', UKL3:'FL180', UKL4:'FL210',
   ANDES1:'FL100', ANDES2:'FL120', ANDES3:'FL140', PAPUDO:'FL60',
   PIL1:'5500\'', PIL2:'6000\'', PIL3:'FL55', MONTE:'5500\'',
   ANGOD1:'FL100', ANGOD2:'FL120',
   PLOMO1:'8500\'', PLOMO2:'FL160', PLOMO3:'FL210',
-  NEBEG1:'FL160', NEBEG2:'FL230', PIRQUE:'FL180',
-  // ── Pendientes de coordenadas (15): se aplican cuando ingresen en SECTOR_MIN ──
+  NEBEG1:'FL160', NEBEG2:'FL230', PIRQUE:'FL180', ALBAL1:'FL160', ALBAL2:'FL190', ALBAL3:'FL200', COBRE1:'FL165', COBRE2:'FL190',
+  // ── Pendientes de coordenadas (10): se aplican cuando ingresen en SECTOR_MIN ──
   ACONCAGUA:'FL190', QUINTAY1:'2000\'', QUINTAY2:'4500\'', CASABLANCA:'8500\'',
   TBN:'8000\'', PELDEHUE:'7000\'', PAINE:'FL130', MAIPO:'8000\'',
   TANGO1:'FL90', TANGO2:'FL100',
-  ALBAL1:'FL160', ALBAL2:'FL190', ALBAL3:'FL200', COBRE1:'FL165', COBRE2:'FL190',
   // ── Valores SIN nombre en la cartilla (cajas/círculos solo con altitud) ──
   //    "5000'" caja al sur de CHAPE · "5200'" caja sobre el fix AMB ·
   //    "4000'" círculo junto a AMB · FL260 ×2 y FL250 = círculos de espacio superior.
@@ -8180,12 +8258,33 @@ function frasesSave(){
 //  Fuente única editable: datos_offline.json
 // ════════════════════════════════════════════════════
 const OFFLINE_KEY='SIMOK7B @';
-let _offData=null,_offSection='';
+let _offData=null,_offSection='',_mrvacSel=0;
 // Conversión ARP SCEL ↔ lat/lon real (grados decimales)
 const OFF_COS=Math.cos(SCEL_LAT*Math.PI/180);
 function offXYToLL(x,y){return{lat:SCEL_LAT+(Number(y)||0)/60,lon:SCEL_LNG+(Number(x)||0)/(60*OFF_COS)};}
 function offLLToXY(lat,lon){return{x:(Number(lon)-SCEL_LNG)*60*OFF_COS,y:(Number(lat)-SCEL_LAT)*60};}
-function offNum(v,d){return Number(v||0).toFixed(d);}
+/** Decimal → HHMMSS compacto: 332334S / 0704706W. */
+function offToHMS(v,pos,neg,digits){
+  const a=Math.abs(Number(v)||0);
+  let d=Math.floor(a),m=Math.floor((a-d)*60),sec=Math.round(((a-d)*60-m)*60);
+  if(sec>=60){sec=0;m++;if(m>=60){m=0;d++;}}
+  return String(d).padStart(digits,'0')+String(m).padStart(2,'0')+String(sec).padStart(2,'0')+(Number(v)<0?neg:pos);
+}
+function offLLToHMS(lat,lon){return{lat:offToHMS(lat,'N','S',2),lon:offToHMS(lon,'E','W',3)};}
+/** HHMMSS → decimal. Acepta 332334S, 33 23 34 S y 33°23'34"S. */
+function offHMSToLL(latS,lonS){
+  function one(s){
+    const t=String(s||'').toUpperCase().replace(/[°º'"]/g,' ').replace(/\s+/g,' ').trim();
+    const m=t.match(/^(\d{2,3})\s*(\d{2})\s*(\d{2})\s*([NSEW])?$/);
+    if(!m)return NaN;
+    const d=+m[1],mi=+m[2],se=+m[3],h=m[4]||'';
+    if(mi>59||se>59)return NaN;
+    let v=d+mi/60+se/3600;
+    if(h==='S'||h==='W')v=-v;
+    return v;
+  }
+  return{lat:one(latS),lon:one(lonS)};
+}
 
 const OFF_SCHEMAS={
   mrvac:{title:'MRVAC — MÍNIMOS DE SECTOR',key:'name',preview:true,fields:[
@@ -8193,7 +8292,7 @@ const OFF_SCHEMAS={
     {f:'alt',label:'NIVEL MÍNIMO'},
     {f:'fill',label:'RELLENO (rgba)'},
     {f:'stroke',label:'BORDE (rgba)'},
-    {f:'vertices',label:'COORDENADAS (FILA / LAT / LON / X / Y)',type:'verts'}
+    {f:'vertices',label:'COORDENADAS LAT/LON HHMMSS',type:'verts'}
   ]},
   zonas:{title:'ZONAS RESTRINGIDAS',key:'name',preview:true,fields:[
     {f:'name',label:'NOMBRE'},
@@ -8249,6 +8348,7 @@ function openOfflineEditor(section){
   if(!sch)return;
   _offSection=section;
   document.getElementById('offEditTitle').textContent='▸ OFFLINE — '+sch.title;
+  document.getElementById('offEditModal').style.width=section==='mrvac'?'min(1180px,97vw)':'';
   _offLoad(section,()=>{
     _offRender();
     document.getElementById('offEditModal').style.display='flex';
@@ -8306,6 +8406,7 @@ function _offRender(){
   const sch=OFF_SCHEMAS[_offSection];
   const list=document.getElementById('offEditList');
   const arr=_offData||[];
+  if(_offSection==='mrvac'){_offRenderMrvac();return;}
   if(!arr.length){list.innerHTML='<div class="fr-empty">Sin entradas — usa ＋ AGREGAR</div>';}
   else{list.innerHTML=arr.map((it,i)=>_offCard(it,i,sch)).join('');}
   list.insertAdjacentHTML('beforeend','<div style="text-align:center;margin-top:10px">'+
@@ -8318,6 +8419,111 @@ function _offRender(){
       if(it)_offPreview(cv,it);
     });
   }
+}
+/** Editor MRVAC: un solo sector, gráfico grande y coordenadas HHMMSS. */
+function _offRenderMrvac(){
+  const list=document.getElementById('offEditList');
+  const arr=_offData||[];
+  if(!arr.length){
+    list.innerHTML='<div class="fr-empty">Sin sectores — usa ＋ AGREGAR SECTOR</div>'+
+      '<div style="text-align:center;margin-top:10px"><button class="fr-btn" onclick="offAdd()">＋ AGREGAR SECTOR</button> '+
+      '<button class="fr-btn save" onclick="offSave()">💾 GUARDAR EN ARCHIVO PRINCIPAL</button></div>';
+    return;
+  }
+  if(_mrvacSel<0||_mrvacSel>=arr.length)_mrvacSel=0;
+  const opts=arr.map((it,i)=>'<option value="'+i+'"'+(i===_mrvacSel?' selected':'')+'>'+_escAttr(it.name||('SECTOR '+(i+1)))+'</option>').join('');
+  const it=arr[_mrvacSel];
+  list.innerHTML=
+    '<div class="fr-row mrvac-pick"><label>SECTOR A EDITAR</label>'+
+      '<select id="mrvacSectorSel" onchange="offMrvacSelect(this.value)">'+opts+'</select></div>'+
+    _offMrvacFields(it,_mrvacSel)+
+    '<div class="mrvac-work"><div class="mrvac-canvas-wrap"><canvas id="mrvacBig" width="520" height="420"></canvas></div>'+
+      '<div class="mrvac-coords">'+_offMrvacCoordTable(it,_mrvacSel)+'</div></div>'+
+    '<div style="text-align:center;margin-top:10px"><button class="fr-btn" onclick="offAdd()">＋ AGREGAR SECTOR</button> '+
+      '<button class="fr-btn save" onclick="offSave()">💾 GUARDAR EN ARCHIVO PRINCIPAL</button></div>';
+  const cv=document.getElementById('mrvacBig');if(cv)_offMrvacDraw(cv,it);
+}
+function _offMrvacFields(it,i){
+  const inp=(f,label,val)=>'<div class="fr-row"><label>'+label+'</label><input type="text" value="'+_escAttr(val==null?'':val)+'" data-i="'+i+'" data-f="'+f+'" onchange="offEdit(this)"></div>';
+  return '<div class="fr-card"><h4>MRVAC <span class="fr-id">'+_escAttr(it.name||'')+'</span></h4>'+
+    inp('name','NOMBRE',it.name)+inp('alt','NIVEL MÍNIMO',it.alt)+
+    inp('fill','RELLENO (rgba)',it.fill)+inp('stroke','BORDE (rgba)',it.stroke)+
+    '<div class="fr-row"><button class="fr-btn" style="color:#ff4060;border-color:rgba(255,64,96,.35)" onclick="offDel('+i+')">✕ ELIMINAR SECTOR</button></div></div>';
+}
+function _offMrvacCoordTable(it,i){
+  const vs=it.vertices||[];
+  const rows=vs.map((p,r)=>{
+    const ll=offXYToLL(p[0],p[1]),h=offLLToHMS(ll.lat,ll.lon);
+    const inp=(f,v,t)=>'<input type="text" value="'+_escAttr(v)+'" data-i="'+i+'" data-r="'+r+'" data-f="'+f+'" onchange="offMrvacVertEdit(this)" title="'+t+'">';
+    return '<tr><td class="mrvac-n">'+(r+1)+'</td>'+
+      '<td>'+inp('latH',h.lat,'LAT HHMMSS, ej. 332334S')+'</td>'+
+      '<td>'+inp('lonH',h.lon,'LON HHMMSS, ej. 0704706W')+'</td>'+
+      '<td style="width:30px"><button class="fr-btn" style="color:#ff4060;border-color:rgba(255,64,96,.35)" onclick="offMrvacVertDel('+r+')">✕</button></td></tr>';
+  }).join('');
+  return '<div class="mrvac-coord-head">COORDENADAS · HHMMSS</div>'+
+    '<div class="off-vt-note">Solo LAT/LON en HHMMSS (grados/minutos/segundos + hemisferio). La conversión interna a NM del ARP SCEL es automática.</div>'+
+    '<table class="mrvac-ct"><thead><tr><th>#</th><th>LAT</th><th>LON</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>'+
+    '<button class="fr-btn" onclick="offMrvacVertAdd()">＋ VÉRTICE</button>';
+}
+function _offMrvacDraw(cv,it){
+  const ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='rgba(4,12,22,.75)';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(240,192,64,.07)';ctx.lineWidth=1;
+  for(let x=40;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=40;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  ctx.fillStyle='#8a6a20';ctx.font='11px monospace';
+  ctx.fillText(String(it.name||'SECTOR')+'  ·  '+(it.alt||'SIN MÍNIMO'),12,18);
+  const vs=it.vertices||[];
+  if(!vs.length){ctx.fillStyle='#2a6080';ctx.font='12px monospace';ctx.fillText('sin vértices — pulsa ＋ VÉRTICE',12,H/2);return;}
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  vs.forEach(v=>{minX=Math.min(minX,v[0]);maxX=Math.max(maxX,v[0]);minY=Math.min(minY,v[1]);maxY=Math.max(maxY,v[1]);});
+  const padL=54,padR=28,padT=34,padB=34;
+  const spanX=(maxX-minX)||1,spanY=(maxY-minY)||1;
+  const scale=Math.min((W-padL-padR)/spanX,(H-padT-padB)/spanY);
+  const ox=padL+((W-padL-padR)-spanX*scale)/2,oy=padT+((H-padT-padB)-spanY*scale)/2;
+  const px=v=>ox+(v[0]-minX)*scale,py=v=>H-oy-(v[1]-minY)*scale;
+  ctx.beginPath();
+  vs.forEach((v,i)=>{const X=px(v),Y=py(v);if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);});
+  ctx.closePath();
+  ctx.fillStyle=it.fill||'rgba(0,180,90,.10)';ctx.fill();
+  ctx.strokeStyle=it.stroke||'rgba(0,200,100,.65)';ctx.lineWidth=2;ctx.stroke();
+  vs.forEach((v,i)=>{
+    const X=px(v),Y=py(v);
+    ctx.beginPath();ctx.arc(X,Y,4,0,Math.PI*2);ctx.fillStyle='#f0c040';ctx.fill();
+    ctx.strokeStyle='#02090f';ctx.lineWidth=1;ctx.stroke();
+    const label=String(i+1);
+    ctx.font='bold 13px monospace';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.9)';
+    ctx.strokeText(label,X-22,Y+4);ctx.fillStyle='#ffe08a';ctx.fillText(label,X-22,Y+4);
+  });
+}
+function offMrvacSelect(v){
+  const i=parseInt(v,10);
+  if(Number.isFinite(i)){_mrvacSel=i;_offRender();}
+}
+function offMrvacVertEdit(inp){
+  const i=parseInt(inp.dataset.i,10),r=parseInt(inp.dataset.r,10),f=inp.dataset.f;
+  const it=_offData[i];if(!it||!it.vertices||!it.vertices[r])return;
+  if(f!=='latH'&&f!=='lonH')return;
+  const p=it.vertices[r];
+  const ll0=offXYToLL(p[0],p[1]),cur=offLLToHMS(ll0.lat,ll0.lon);
+  const parsed=offHMSToLL(f==='latH'?inp.value:cur.lat,f==='lonH'?inp.value:cur.lon);
+  if(!Number.isFinite(parsed.lat)||!Number.isFinite(parsed.lon)){_offStatus('HHMMSS inválido — usa 332334S / 0704706W',true);return;}
+  const xy=offLLToXY(parsed.lat,parsed.lon);p[0]=xy.x;p[1]=xy.y;
+  const tr=inp.closest('tr');
+  const ll=offXYToLL(p[0],p[1]),h=offLLToHMS(ll.lat,ll.lon);
+  const set=(k,val)=>{const el=tr.querySelector('input[data-f="'+k+'"]');if(el)el.value=val;};
+  set('latH',h.lat);set('lonH',h.lon);
+  const cv=document.getElementById('mrvacBig');if(cv)_offMrvacDraw(cv,it);
+}
+function offMrvacVertAdd(){
+  const it=_offData[_mrvacSel];if(!it)return;
+  const vs=it.vertices||(it.vertices=[]),last=vs[vs.length-1]||[0,0];
+  vs.push([last[0],last[1]]);_offRender();
+}
+function offMrvacVertDel(r){
+  const it=_offData[_mrvacSel];if(!it||!it.vertices)return;
+  it.vertices.splice(r,1);_offRender();
 }
 function _offCard(it,i,sch){
   const rows=sch.fields.map(f=>{
@@ -8387,48 +8593,6 @@ function _offPreview(cv,it){
     ctx.fillText(String(i+1),px+2,py-2);
   });
 }
-/** Tabla fila/columna de vértices MRVAC: LAT/LON reales + X/Y NM del ARP. */
-function _offVertTable(it,i){
-  const vs=it.vertices||[];
-  const rows=vs.map((p,r)=>{
-    const ll=offXYToLL(p[0],p[1]);
-    const inp=(f,v,t)=>'<input type="text" value="'+v+'" data-i="'+i+'" data-r="'+r+'" data-f="'+f+'" onchange="offVertEdit(this)" title="'+t+'">';
-    return '<tr class="off-vt-row"><td style="width:26px;color:#8a6a20">'+(r+1)+'</td>'+
-      '<td>'+inp('lat',offNum(ll.lat,6),'Latitud decimal (negativo = Sur)')+'</td>'+
-      '<td>'+inp('lon',offNum(ll.lon,6),'Longitud decimal (negativo = Oeste)')+'</td>'+
-      '<td>'+inp('x',offNum(p[0],4),'X en NM desde el ARP SCEL')+'</td>'+
-      '<td>'+inp('y',offNum(p[1],4),'Y en NM desde el ARP SCEL')+'</td>'+
-      '<td style="width:34px"><button class="fr-btn" style="color:#ff4060;border-color:rgba(255,64,96,.35)" onclick="offVertDel('+i+','+r+')">✕</button></td></tr>';
-  }).join('');
-  return '<div class="fr-row" style="display:block"><label style="width:auto">COORDENADAS (FILA / LAT / LON / X / Y)</label>'+
-    '<div class="off-vt-note">LAT/LON en grados decimales (Sur/Oeste negativos). Editar LAT o LON recalcula X/Y; editar X o Y recalcula LAT/LON.</div>'+
-    '<table class="off-vt"><thead><tr><th>#</th><th>LAT (°)</th><th>LON (°)</th><th>X (NM)</th><th>Y (NM)</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>'+
-    '<button class="fr-btn" onclick="offVertAdd('+i+')">＋ FILA</button></div>';
-}
-function offVertEdit(inp){
-  const i=parseInt(inp.dataset.i),r=parseInt(inp.dataset.r),f=inp.dataset.f,v=parseFloat(inp.value);
-  const it=_offData[i];if(!it||!it.vertices||!it.vertices[r])return;
-  if(!Number.isFinite(v)){_offStatus('Coordenada inválida',true);return;}
-  const p=it.vertices[r],ll=offXYToLL(p[0],p[1]);
-  if(f==='lat')ll.lat=v;else if(f==='lon')ll.lon=v;else if(f==='x')p[0]=v;else if(f==='y')p[1]=v;
-  if(f==='lat'||f==='lon'){const xy=offLLToXY(ll.lat,ll.lon);p[0]=xy.x;p[1]=xy.y;}
-  const tr=inp.closest('tr');
-  const set=(k,val)=>{const el=tr.querySelector('input[data-f="'+k+'"]');if(el)el.value=val;};
-  const ll2=offXYToLL(p[0],p[1]);
-  set('lat',offNum(ll2.lat,6));set('lon',offNum(ll2.lon,6));set('x',offNum(p[0],4));set('y',offNum(p[1],4));
-  if(OFF_SCHEMAS[_offSection].preview){
-    const cv=document.querySelector('canvas.off-prev[data-i="'+i+'"]');if(cv)_offPreview(cv,it);
-  }
-}
-function offVertAdd(i){
-  const it=_offData[i];if(!it)return;
-  const vs=it.vertices||(it.vertices=[]);const last=vs[vs.length-1]||[0,0];
-  vs.push([last[0],last[1]]);_offRender();
-}
-function offVertDel(i,r){
-  const it=_offData[i];if(!it||!it.vertices)return;
-  it.vertices.splice(r,1);_offRender();
-}
 function offEdit(inp){
   const i=parseInt(inp.dataset.i),f=inp.dataset.f;
   const it=_offData[i];if(!it)return;
@@ -8443,17 +8607,38 @@ function offEdit(inp){
   else it[f]=inp.value;
   if(_offSection==='mrvac'&&f==='alt')it.altEdited=true;
   // refrescar vista previa si la sección la tiene
-  if(OFF_SCHEMAS[_offSection].preview){
+  if(_offSection==='mrvac'){
+    const cv=document.getElementById('mrvacBig');if(cv)_offMrvacDraw(cv,it);
+    if(f==='name'){
+      const opt=document.querySelector('#mrvacSectorSel option[value="'+i+'"]');
+      if(opt)opt.textContent=it.name||('SECTOR '+(i+1));
+    }
+  }else if(OFF_SCHEMAS[_offSection].preview){
     const cv=document.querySelector('canvas.off-prev[data-i="'+i+'"]');
     if(cv)_offPreview(cv,it);
   }
 }
 function offAdd(){
   const sch=OFF_SCHEMAS[_offSection];
+  if(_offSection==='mrvac'){
+    const def='NUEVO'+( _offData.length+1);
+    const name=prompt('NOMBRE DEL NUEVO SECTOR MRVAC:',def);
+    if(name===null)return;
+    const it={name:String(name).trim().toUpperCase()||def,alt:'',altEdited:false,
+      fill:'rgba(0,180,90,.02)',stroke:'rgba(0,200,100,.35)',vertices:[]};
+    _offData.push(it);_mrvacSel=_offData.length-1;_offRender();return;
+  }
   const it={};sch.fields.forEach(f=>{it[f.f]=f.type==='verts'?[]:(f.type==='list'?[]:(f.type==='starpts'?[]:''));});
   _offData.push(it);_offRender();
 }
-function offDel(i){_offData.splice(i,1);_offRender();}
+function offDel(i){
+  _offData.splice(i,1);
+  if(_offSection==='mrvac'){
+    if(_mrvacSel>=_offData.length)_mrvacSel=_offData.length-1;
+    if(_mrvacSel<0)_mrvacSel=0;
+  }
+  _offRender();
+}
 function _offStatus(msg,isErr){
   const st=document.getElementById('offEditStatus');
   st.textContent=msg;st.className='fr-status'+(isErr?' err':'');st.style.display='block';
@@ -9131,14 +9316,25 @@ const LIVE_POINTS=[
 ];
 const LIVE_RADIUS=750; // Default radius (NM) — overridden per point
 
+// ── adsb.fi: cobertura complementaria 250 NM N/S de SCEL ──
+// Se consulta por separado y se deduplica por hex con adsb.lol/OpenSky/AirNav.
+// Límite público: ~1 req/s (se usa caché de servidor y 3 puntos cada 40 s).
+const ADSBFI_POINTS=[
+  {n:'SCEL-250',lat:-33.45,lon:-70.66,r:250},
+  {n:'N-250',   lat:-29.28,lon:-70.66,r:250},  // 250 NM al norte de SCEL
+  {n:'S-250',   lat:-37.62,lon:-70.66,r:250}   // 250 NM al sur de SCEL
+];
+function _adsbfiUrl(p){return 'https://opendata.adsb.fi/api/v3/lat/'+p.lat+'/lon/'+p.lon+'/dist/'+(p.r||250);}
+
 // Detectar proxy CORS (solo con servidor local)
 const LIVE_PROXY=(location.protocol==='http:'||location.protocol==='https:')?'/proxy/':'';
 const LIVE_FR24=(location.protocol==='http:'||location.protocol==='https:')?'/live/fr24':'';
 const LIVE_CHILE=(location.protocol==='http:'||location.protocol==='https:')?'/live/chile':'';
 const LIVE_OSKY=(location.protocol==='http:'||location.protocol==='https:')?'/live/opensky':'';
 const LIVE_AIRNAV=(location.protocol==='http:'||location.protocol==='https:')?'/live/airnav':'';
+const LIVE_ADSBFI=(location.protocol==='http:'||location.protocol==='https:')?'/live/adsbfi':'';
 
-  console.log('[LIVE] LIVE_PROXY='+(LIVE_PROXY||'(empty)')+' LIVE_FR24='+(LIVE_FR24||'(empty)')+' LIVE_CHILE='+(LIVE_CHILE||'(empty)')+' LIVE_OSKY='+(LIVE_OSKY||'(empty)')+' LIVE_AIRNAV='+(LIVE_AIRNAV||'(empty)')+'  protocol='+location.protocol);
+  console.log('[LIVE] LIVE_PROXY='+(LIVE_PROXY||'(empty)')+' LIVE_FR24='+(LIVE_FR24||'(empty)')+' LIVE_CHILE='+(LIVE_CHILE||'(empty)')+' LIVE_OSKY='+(LIVE_OSKY||'(empty)')+' LIVE_AIRNAV='+(LIVE_AIRNAV||'(empty)')+' LIVE_ADSBFI='+(LIVE_ADSBFI||'(empty)')+'  protocol='+location.protocol);
 
 // Convert lat/lon → radar x,y (NM desde centro SCEL)
 function ll2xy(lat,lon){
@@ -9302,7 +9498,7 @@ async function fetchLiveAll(){
   if(liveFetchBusy)return; // refresco 1s: saltar si la petición anterior sigue en curso
   liveFetchBusy=true;
   liveDebug.calls++;
-  liveStatus='CONNECTING';
+  if(liveMap.size===0)liveStatus='CONNECTING';
   try{
     const merged=new Map();
     const ctrl=new AbortController();
@@ -9320,6 +9516,13 @@ async function fetchLiveAll(){
       for(const pt of LIVE_POINTS){
         const url=LIVE_CHILE+'?lat='+pt.lat+'&lon='+pt.lon+'&r='+(pt.r||LIVE_RADIUS);
         fetches.push(_fetchAndMerge(url,'adsb.lol-'+pt.n,merged,ctrl.signal));
+      }
+    }
+    // 2b) adsb.fi: 250 NM centro/norte/sur de SCEL (cobertura complementaria)
+    if(LIVE_ADSBFI){
+      for(const pt of ADSBFI_POINTS){
+        const url=LIVE_ADSBFI+'?lat='+pt.lat+'&lon='+pt.lon+'&r='+pt.r;
+        fetches.push(_fetchAndMerge(url,'adsb.fi-'+pt.n,merged,ctrl.signal));
       }
     }
     // 3) OpenSky via server
@@ -9358,6 +9561,17 @@ async function fetchLiveAll(){
           if(n.hex&&n.lat!=null&&n.lon!=null&&!merged.has(n.hex)) merged.set(n.hex,n);
         }
         if(merged.size>0){console.log('[LIVE] direct adsb.lol → '+merged.size+' unique');break;}
+      }
+      // 2b) Fallback directo adsb.fi (sin servidor): cors.lol primero, luego jina.
+      if(merged.size===0){
+        for(const pt of ADSBFI_POINTS){
+          const list=await _tryFetchADSB(_adsbfiUrl(pt),'fi-'+pt.n,20000,['https://api.cors.lol/?url=','jina','direct']);
+          for(const ac of list){
+            const n=_normAC(ac);
+            if(n.hex&&n.lat!=null&&n.lon!=null&&!merged.has(n.hex)) merged.set(n.hex,n);
+          }
+          if(merged.size>0){console.log('[LIVE] direct adsb.fi → '+merged.size+' unique');break;}
+        }
       }
       if(merged.size===0){
         const osUrl='https://opensky-network.org/api/states/all?lamin=-56&lamax=-17&lomin=-76&lomax=-64';
@@ -9517,17 +9731,19 @@ function _realAcType(l){
   if(/A5|R/.test(c))return 'EC35';
   return 'B738';
 }
-/** STAR del ejercicio: punto de entrada más cercano y hacia delante del rumbo real. */
+/** STAR del ejercicio REAL por zona geográfica respecto de SCEL:
+ *  - sur de SCEL (y < 0)                         → EROLO8A
+ *  - norte de SCEL y este de UGOLA (UMKAL/UGOLA) → UMKAL7C
+ *  - norte de SCEL y oeste de UGOLA (SIMOK/UGOLA)→ SIMOK7B
+ *  Las coordenadas x/y están en NM desde el ARP SCEL, igual que WPT.
+ */
 function _realStarFor(x,y,hdg){
-  const h=d2r(hdg||0);let best=null,bs=Infinity;
-  Object.keys(STARS).forEach(function(k){
-    const w=STARS[k]&&STARS[k][0];if(!w)return;
-    const dx=w.x-x,dy=w.y-y,dist=Math.hypot(dx,dy);
-    const ahead=dx*Math.sin(h)+dy*Math.cos(h);
-    const score=dist-Math.max(0,ahead)*0.5;
-    if(score<bs){bs=score;best=k;}
-  });
-  return best?findStarKey(best):null;
+  const G=WPT.UGOLA||{x:-1.28,y:28.50};
+  let key;
+  if(y<0)key='EROLO8A_17L';
+  else if(x>=G.x)key='UMKAL7C_17L';
+  else key='SIMOK7B_17L';
+  return findStarKey(key);
 }
 /** Captura Mode S UNA VEZ desde la web pública — sin servidor local ni servir.bat. */
 async function fetchRealModeS(point,fast){
@@ -9549,6 +9765,17 @@ async function fetchRealModeS(point,fast){
   // 2) Solo si no hay tráfico, ampliar hacia la costa.
   if(merged.size===0&&pt.id!=='COSTA'){
     addAds(await _tryFetchADSB(_realPointUrl(REAL_LOAD_POINTS[1]),'real-COSTA',tmo,attempts));
+  }
+  // 2b) adsb.fi: complemento 250 NM centro/norte/sur. Solo en captura inicial.
+  if(!fast){
+    const fiAttempts=['https://api.cors.lol/?url=','jina','direct'];
+    addAds(await _tryFetchADSB(_adsbfiUrl(ADSBFI_POINTS[0]),'real-fi-SCEL',12000,fiAttempts));
+    if(merged.size===0){
+      for(let i=1;i<ADSBFI_POINTS.length;i++){
+        addAds(await _tryFetchADSB(_adsbfiUrl(ADSBFI_POINTS[i]),'real-fi-'+ADSBFI_POINTS[i].n,12000,fiAttempts));
+        if(merged.size>0)break;
+      }
+    }
   }
   // 3) Último recurso: OpenSky (rectángulo Chile central). Solo en la captura inicial.
   if(merged.size===0&&!fast){
@@ -9635,7 +9862,7 @@ async function startRealExercise(){
     updateScenarioBar();
     const tb=document.getElementById('tb-count');if(tb)tb.textContent=aircraft.length;
     forceRedraw();
-    sysLog('REAL · MODE S · '+aircraft.length+' vuelos capturados una sola vez SIN SERVIDOR · '+hhmm+'Z · STAR asignada por punto de entrada · ATC toma el control');
+    sysLog('REAL · MODE S · '+aircraft.length+' vuelos capturados una sola vez SIN SERVIDOR · '+hhmm+'Z · STAR por zona: sur→EROLO8A · UMKAL/UGOLA→UMKAL7C · SIMOK/UGOLA→SIMOK7B · ATC toma el control');
   }catch(e){
     console.error('[REAL]',e);sysLog('REAL · MODE S · error: '+e.message);
   }finally{
@@ -9931,7 +10158,9 @@ function blipAt(x,y,thresh){
   });
   return best;
 }
-function lblAt(x,y){
+function lblAt(x,y,pad){
+  // pad>0 amplía el área táctil sin mover la etiqueta dibujada
+  pad=Number(pad)||0;
   // Must match drawAC() draw order: southmost (lower y) last = on top
   const order=[...aircraft.keys()].filter(i=>!aircraft[i].landed).sort((a,b)=>aircraft[a].y-aircraft[b].y);
   for(let oi=order.length-1;oi>=0;oi--){
@@ -9940,7 +10169,7 @@ function lblAt(x,y){
     // MUST match drawLabel() exactly: F0=14, F1=11, all bold
     const F0=14*DPR*labelScale,F1=11*DPR*labelScale,LH=F1*0.92,PAD=2.5*DPR*labelScale,BAR=F0*0.95;
     const lbx=pos.x+a.lblX*DPR, lby=pos.y+a.lblY*DPR;
-    const bx=lbx, by=lby-BAR*0.5;
+    const bx=lbx-pad, by=lby-BAR*0.5-pad;
     // Measure approximate label width to match drawLabel's boxW
     ctx.font=`bold ${F0}px Share Tech Mono,monospace`;
     const callsign=a.id||'';
@@ -9957,11 +10186,12 @@ function lblAt(x,y){
     const boxW=Math.max(w0,w1,w2,w3,wSid,wTxt,(a.opcode?ctx.measureText(a.opcode).width+30*DPR:0))+PAD*2.4;
     const extraRows=((a.opcode||a.txt)?1:0)+(_sid?1:0);
     const boxH=BAR+LH*(3+extraRows)+PAD;
-    if(x>=bx&&x<=bx+boxW&&y>=by&&y<=by+boxH)return i;
+    if(x>=bx&&x<=bx+boxW+pad*2&&y>=by&&y<=by+boxH+pad*2)return i;
   }return -1;
 }
 // LIVE label hit test — match drawLiveAircraft label box
-function liveLblAt(x,y){
+function liveLblAt(x,y,pad){
+  pad=Number(pad)||0;
   if(!liveEnabled||!liveAircraft.length)return-1;
   const F0=12*DPR, F1=12*DPR, LH=F1*1.05, PAD=3*DPR, BAR=F0*0.95;
   const FONT='JetBrains Mono,Share Tech Mono,monospace';
@@ -9976,10 +10206,11 @@ function liveLblAt(x,y){
     const w2=ctx.measureText(a.tipo||'').width;
     const boxW=Math.max(w0,w1,w2)+PAD*2.4;
     const boxH=BAR+LH*2+PAD;
-    const bx=lblX-2*DPR, by=lblY-BAR*0.5;
-    if(x>=bx&&x<=bx+boxW&&y>=by&&y<=by+boxH)return i;
-  }return-1;
+    const bx=lblX-2*DPR-pad, by=lblY-BAR*0.5-pad;
+    if(x>=bx&&x<=bx+boxW+pad*2&&y>=by&&y<=by+boxH+pad*2)return i;
+  }return -1;
 }
+function _touchLabelPad(){return 12*DPR*Math.max(1,_touchBoost);}
 function canvasXY(e){
   const rect=RC.getBoundingClientRect();
   const cx=e.changedTouches?e.changedTouches[0].clientX:e.clientX;
@@ -10143,21 +10374,23 @@ RC.addEventListener('wheel',e=>{e.preventDefault();
 RC.addEventListener('touchstart',e=>{e.preventDefault();
   if(e.touches.length>=2){
     // Don't enter pinch mode immediately — could be a two-finger tap
-    _twoTouchActive=true;_isPinching=false;_dragging=-1;_tapBlipIdx=-1;
+    _twoTouchActive=true;_isPinching=false;_dragging=-1;_liveDragging=-1;_tapBlipIdx=-1;
     _pinchDist0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
       e.touches[0].clientY-e.touches[1].clientY);_pinchScale0=currentScale;
     // Average position for tap detection
     _twoTouchPos={x:(e.touches[0].clientX+e.touches[1].clientX)/2,y:(e.touches[0].clientY+e.touches[1].clientY)/2};
     return;
   }
-  _twoTouchActive=false;_isPinching=false;_tapMoved=false;const{x,y}=canvasXY(e);_tapSX=x;_tapSY=y;
+  _twoTouchActive=false;_isPinching=false;_tapMoved=false;_dragging=-1;_liveDragging=-1;_tapBlipIdx=-1;
+  const{x,y}=canvasXY(e);_tapSX=x;_tapSY=y;
   if(centerPickMode){applyCenter(x,y);return;}
-  // LIVE label drag (touch)
+  // Mismo orden que el mouse: etiqueta LIVE → etiqueta simulada → símbolo radar.
+  const pad=_touchLabelPad();
   if(liveEnabled){
-    const lli=liveLblAt(x,y);
+    const lli=liveLblAt(x,y,pad);
     if(lli>=0){_liveDragging=lli;const p=acXY(liveAircraft[lli]);_liveDragOX=x-(p.x+liveAircraft[lli].lblX*DPR);_liveDragOY=y-(p.y+liveAircraft[lli].lblY*DPR);return;}
   }
-  const li=lblAt(x,y);
+  const li=lblAt(x,y,pad);
   if(li>=0){_dragging=li;const p=acXY(aircraft[li]);_dragOX=x-(p.x+aircraft[li].lblX*DPR);_dragOY=y-(p.y+aircraft[li].lblY*DPR);return;}
   _tapBlipIdx=blipAt(x,y,40*DPR*_touchBoost);},{passive:false});
 RC.addEventListener('touchmove',e=>{e.preventDefault();
@@ -10182,10 +10415,11 @@ RC.addEventListener('touchend',e=>{e.preventDefault();
     _twoTouchActive=false;
     const rect=RC.getBoundingClientRect();
     const tx=(_twoTouchPos.x-rect.left)*DPR,ty=(_twoTouchPos.y-rect.top)*DPR;
-    const li=lblAt(tx,ty);
+    const pad=_touchLabelPad();
+    const li=lblAt(tx,ty,pad);
     if(li>=0){showHoldCtx(li,_twoTouchPos.x,_twoTouchPos.y);return;}
     if(liveEnabled){
-      const lli=liveLblAt(tx,ty);
+      const lli=liveLblAt(tx,ty,pad);
       if(lli>=0){showLiveCtx(lli,_twoTouchPos.x,_twoTouchPos.y);return;}
     }
     // Two-finger tap on blip → RBL start
@@ -10198,8 +10432,8 @@ RC.addEventListener('touchend',e=>{e.preventDefault();
     }
     return;
   }
-  if(_isPinching){_isPinching=false;_twoTouchActive=false;_dragging=-1;_tapBlipIdx=-1;return;}
-  const wasDrag=_dragging>=0;_dragging=-1;
+  if(_isPinching){_isPinching=false;_twoTouchActive=false;_dragging=-1;_liveDragging=-1;_tapBlipIdx=-1;return;}
+  const wasDrag=(_dragging>=0||_liveDragging>=0);_dragging=-1;_liveDragging=-1;
   if(wasDrag&&_tapMoved){_tapBlipIdx=-1;return;}if(_tapMoved){_tapBlipIdx=-1;return;}
   // Pending RBL completion with tap
   if(_pendingRbl>=0){
@@ -10213,10 +10447,15 @@ RC.addEventListener('touchend',e=>{e.preventDefault();
   }
   if(_tapBlipIdx>=0){selectAC(_tapBlipIdx);_tapBlipIdx=-1;return;}
   _tapBlipIdx=-1;const{x,y}=canvasXY(e);
-  const li=lblAt(x,y);if(li>=0){selectAC(li);return;}
+  const li=lblAt(x,y,_touchLabelPad());if(li>=0){selectAC(li);return;}
   const bi=blipAt(x,y,40*DPR*_touchBoost);if(bi>=0){selectAC(bi);return;}
   deselectLive();
   deselect();},{passive:false});
+// La tablet puede cancelar el gesto (llamada, notificación, cambio de app):
+// limpiar todos los estados para que la próxima pulsación no arrastre una etiqueta fantasma.
+RC.addEventListener('touchcancel',e=>{e.preventDefault();
+  _dragging=-1;_liveDragging=-1;_tapBlipIdx=-1;_twoTouchActive=false;_isPinching=false;
+  forceRedraw();},{passive:false});
 
 // Inline edit
 const inpEl=document.getElementById('inlineInput');let _editIdx=-1;

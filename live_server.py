@@ -34,6 +34,56 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8123
 ROOT = sys.argv[2] if len(sys.argv) > 2 else os.path.dirname(os.path.abspath(__file__))
 
+# Solo estos archivos se sirven por HTTP. Evita exponer código fuente,
+# credenciales, informes, ZIPs y copias de desarrollo.
+STATIC_ALLOW = {
+    '/SCEL_ATC_Radar.html',
+    '/coast_xy_smooth.js',
+    '/border_xy.js',
+    '/callsign.xml',
+    '/performance.xml',
+    '/normativa.xml',
+    '/fraseologia_editada.json',
+    '/datos_offline.json',
+    '/ejercicio1_ejemplo.xml',
+    '/navaids_corregidos.png',
+    '/tma_scie_corregido.png',
+    '/tma_scse_corregido.png',
+    '/favicon.ico',
+    '/robots.txt',
+}
+
+# Dominios permitidos para el proxy. Evita SSRF hacia localhost/LAN.
+PROXY_ALLOW_HOSTS = {
+    'api.adsb.lol',
+    'opendata.adsb.fi',
+    'opensky-network.org',
+    'auth.opensky-network.org',
+    'api.freeflightmap.com',
+    'es.airnavradar.com',
+    'live.airnavradar.com',
+    'api.mapbox.com',
+}
+
+def _same_origin(handler):
+    origin = handler.headers.get('Origin')
+    if not origin:
+        return True
+    try:
+        parsed = urllib.parse.urlsplit(origin)
+        return parsed.netloc.lower() == handler.headers.get('Host', '').lower()
+    except Exception:
+        return False
+
+def _proxy_allowed(url):
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme != 'https':
+            return False
+        return (parsed.hostname or '').lower() in PROXY_ALLOW_HOSTS
+    except Exception:
+        return False
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
 
@@ -385,6 +435,37 @@ class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
+    def end_headers(self):
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('X-Robots-Tag', 'noindex, nofollow, noarchive')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Permissions-Policy', 'geolocation=(), camera=(), microphone=(self)')
+        self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        self.send_header(
+            'Content-Security-Policy',
+            "default-src 'self' https: data: blob:; "
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; "
+            "style-src 'self' 'unsafe-inline' https:; "
+            "img-src 'self' data: blob: https:; "
+            "connect-src 'self' https:; "
+            "font-src 'self' data: https:; "
+            "media-src 'self' data: blob: https:; "
+            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+        )
+        super().end_headers()
+
+    def send_head(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if path == '/index.html':
+            self.path = '/SCEL_ATC_Radar.html'
+            path = '/SCEL_ATC_Radar.html'
+        if path not in STATIC_ALLOW:
+            self.send_error(404, 'Not found')
+            return None
+        return super().send_head()
+
     def _safe_write(self, body):
         """Tolerate clients that aborted the fetch (normal when the frontend
         aborts at 15 s while an upstream is slow)."""
@@ -400,7 +481,6 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
-        self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()
         self._safe_write(body)
@@ -409,7 +489,6 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
-        self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Cache-Control', 'no-store')
         self.end_headers()
         self._safe_write(body)
@@ -439,6 +518,8 @@ class Handler(SimpleHTTPRequestHandler):
                 target = urllib.parse.unquote(path[len('/proxy/'):])
                 if not target:
                     return self._send_bytes(b'proxy: missing url', 'text/plain', 400)
+                if not _proxy_allowed(target):
+                    return self._send_bytes(b'proxy: url not allowed', 'text/plain', 403)
                 body, ctype = proxy_fetch(target)
                 return self._send_bytes(body, ctype or 'application/octet-stream')
         except Exception as e:
@@ -448,6 +529,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):  # noqa: C901
         parsed = urllib.parse.urlsplit(self.path)
         path = parsed.path
+        if not _same_origin(self):
+            return self._send_json({'ok': False, 'error': 'Origen no permitido'}, 403)
         try:
             if path == '/save/fraseologia':
                 ln = int(self.headers.get('Content-Length') or 0)

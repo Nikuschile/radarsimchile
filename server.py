@@ -2,11 +2,15 @@
 """SCEL ATC Radar — local HTTP server + ADS-B proxy.
 
 Endpoints:
+  POST /api/login                — autenticación (cookie HttpOnly)
+  GET  /api/session              — estado de la sesión
+  POST /api/logout               — cierra sesión
   GET /live/fr24                — Flightradar24 scraper (primary ~50-100 aircraft)
   GET /live/chile?lat=X&lon=Y  — adsb.lol fallback
-  GET /proxy/<encoded-url>       — pass-through CORS proxy
-  POST /save/datos_offline       — guarda datos_offline.json (panel OFFLINE)
-  POST /save/mrvac_html          — graba SECTOR_MIN en SCEL_ATC_Radar.html
+  GET /live/adsbfi?lat=X&lon=Y&r=250 — adsb.fi point/radius complement
+  GET /proxy/<encoded-url>       — proxy con allowlist (requiere sesión)
+  POST /save/datos_offline       — guarda datos_offline.json (requiere sesión)
+  POST /save/mrvac_html          — graba SECTOR_MIN en SCEL_ATC_Radar.html (requiere sesión)
 
 Usage:
   python server.py
@@ -15,17 +19,80 @@ Usage:
 import http.server, socketserver, urllib.request, urllib.error, urllib.parse
 import json, os, sys, time, threading, re
 import http.cookiejar
+import base64, hashlib, hmac, ipaddress, secrets
 
-PORT = 8000
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+PRIVATE_DIR = os.path.join(ROOT_DIR, 'private')
+USERS_FILE = os.path.join(PRIVATE_DIR, 'users.json')
+HOST = os.environ.get('RADAR_HOST', '127.0.0.1')
+PORT = int(os.environ.get('RADAR_PORT', '8000'))
+SESSION_COOKIE = 'radar_session'
+SESSION_TTL = 8 * 3600
+SESSIONS = {}
+SESSIONS_LOCK = threading.Lock()
+RATE_BUCKETS = {}
+RATE_LOCK = threading.Lock()
+
+# Solo estos archivos se sirven por HTTP. El resto (código fuente, .bat,
+# credenciales, informes, ZIP, PDF, etc.) queda fuera del servidor web.
+STATIC_ALLOW = {
+    '/SCEL_ATC_Radar.html',
+    '/coast_xy_smooth.js',
+    '/border_xy.js',
+    '/callsign.xml',
+    '/performance.xml',
+    '/normativa.xml',
+    '/fraseologia_editada.json',
+    '/datos_offline.json',
+    '/ejercicio1_ejemplo.xml',
+    '/navaids_corregidos.png',
+    '/tma_scie_corregido.png',
+    '/tma_scse_corregido.png',
+    '/favicon.ico',
+    '/robots.txt',
+}
+
+# Dominios que el proxy puede consultar. Evita SSRF hacia localhost, LAN,
+# metadatos cloud y cualquier URL arbitraria.
+PROXY_ALLOW_HOSTS = {
+    'api.adsb.lol',
+    'opendata.adsb.fi',
+    'opensky-network.org',
+    'auth.opensky-network.org',
+    'api.freeflightmap.com',
+    'es.airnavradar.com',
+    'live.airnavradar.com',
+    'api.mapbox.com',
+}
+
 PROXY_PREFIX = '/proxy/'
 LIVE_PREFIX = '/live/chile'
+ADSBFI_PREFIX = '/live/adsbfi'
 FR24_PREFIX = '/live/fr24'
 OSKY_PREFIX = '/live/opensky'
 AIRNAV_PREFIX = '/live/airnav'
+FFM_PREFIX = '/live/ffm'
+FFM_BASE = 'https://api.freeflightmap.com'
+FFM_API_KEY = os.environ.get('FFM_API_KEY', '')
+FFM_TTL = 30  # seconds, aligns with FreeFlightMap free-key refresh every 30 s
 
 # Chile bounding box (approx)
 CL_LAT_MIN, CL_LAT_MAX = -56.0, -17.0
 CL_LON_MIN, CL_LON_MAX = -76.0, -64.0
+
+# OpenSky: caja 250 NM N/S de SCEL (~24 sq° = 1 crédito anónimo).
+# Se refresca cada 10 min para no agotar los 400 créditos/día.
+OSKY_LAT_MIN, OSKY_LAT_MAX = -37.5, -29.4
+OSKY_LON_MIN, OSKY_LON_MAX = -72.0, -69.0
+OSKY_TTL = 600  # seconds
+
+# Optional OpenSky OAuth2 (4,000 credits/day instead of 400)
+OPENSKY_CLIENT_ID = os.environ.get('OPENSKY_CLIENT_ID', '')
+OPENSKY_CLIENT_SECRET = os.environ.get('OPENSKY_CLIENT_SECRET', '')
+OPENSKY_TOKEN_URL = 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token'
+_osky_token = None
+_osky_token_exp = 0.0
+_osky_lock = threading.Lock()
 
 # Cache
 _cache = {}
@@ -37,8 +104,15 @@ CACHE_TTL = 40  # seconds
 # ConnectionAbortedError when writing the response.
 UPSTREAM_TIMEOUT = 12  # seconds
 
-# adsb.lol free API
+# adsb.lol free API (500/day anonymous; optional key raises quota)
 ADSB_LOL_BASE = 'https://api.adsb.lol/v2/point'
+ADSB_LOL_KEY = os.environ.get('ADSB_LOL_API_KEY', '')
+LOL_TTL = 300 if ADSB_LOL_KEY else 900  # 4 pts: 1,152/day with key, 384/day without
+
+# adsb.fi open data (cobertura complementaria; ~1 req/s público)
+ADSBFI_BASE = 'https://opendata.adsb.fi/api/v3/lat'
+_adsbfi_lock = threading.Lock()
+_adsbfi_last = 0.0
 
 # ── FlightRadar24 (lazy init, never blocks server startup) ──
 _fr_api = None
@@ -304,24 +378,297 @@ def _airnav_fetch():
     return ac_list, None
 
 
+def _opensky_headers():
+    """Return OAuth2 Bearer headers when credentials are configured, else {}."""
+    global _osky_token, _osky_token_exp
+    if not OPENSKY_CLIENT_ID or not OPENSKY_CLIENT_SECRET:
+        return {}
+    with _osky_lock:
+        if _osky_token and time.time() < _osky_token_exp - 30:
+            return {'Authorization': 'Bearer ' + _osky_token}
+        body = urllib.parse.urlencode({
+            'grant_type': 'client_credentials',
+            'client_id': OPENSKY_CLIENT_ID,
+            'client_secret': OPENSKY_CLIENT_SECRET,
+        }).encode()
+        req = urllib.request.Request(OPENSKY_TOKEN_URL, data=body, method='POST', headers={
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Accept': 'application/json',
+        })
+        with urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT) as resp:
+            data = json.loads(resp.read())
+        _osky_token = data.get('access_token')
+        _osky_token_exp = time.time() + int(data.get('expires_in', 1800))
+        return {'Authorization': 'Bearer ' + _osky_token}
+
+
+def _fetch_adsbfi(lat, lon, r):
+    """Fetch adsb.fi with a global 1 req/s guard (public endpoint limit)."""
+    global _adsbfi_last
+    url = f'{ADSBFI_BASE}/{lat}/lon/{lon}/dist/{r}'
+    with _adsbfi_lock:
+        wait = 1.0 - (time.time() - _adsbfi_last)
+        if wait > 0:
+            time.sleep(wait)
+        _adsbfi_last = time.time()
+        req = urllib.request.Request(url, headers={
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            'Accept': 'application/json',
+            'Referer': 'https://adsb.fi/',
+        })
+        with urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT) as resp:
+            raw = resp.read()
+    raw_json = json.loads(raw)
+    return raw_json.get('ac', [])
+
+
+# ── Seguridad: usuarios, sesiones, CSRF, rate limit y proxy allowlist ──
+def _load_users():
+    try:
+        with open(USERS_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        users = data.get('users') if isinstance(data, dict) else None
+        return users if isinstance(users, dict) else {}
+    except Exception:
+        return {}
+
+
+def _verify_password(user, password):
+    users = _load_users()
+    rec = users.get(user)
+    if not isinstance(rec, dict):
+        return False
+    try:
+        salt = base64.b64decode(rec['salt'])
+        expected = base64.b64decode(rec['hash'])
+        iterations = int(rec.get('iterations', 240000))
+        actual = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, iterations)
+        return hmac.compare_digest(actual, expected)
+    except Exception:
+        return False
+
+
+def _new_session():
+    token = secrets.token_urlsafe(32)
+    with SESSIONS_LOCK:
+        SESSIONS[token] = time.time() + SESSION_TTL
+    return token
+
+
+def _session_valid(token):
+    if not token:
+        return False
+    now = time.time()
+    with SESSIONS_LOCK:
+        exp = SESSIONS.get(token)
+        if not exp:
+            return False
+        if exp < now:
+            SESSIONS.pop(token, None)
+            return False
+        return True
+
+
+def _cookie_token(handler):
+    raw = handler.headers.get('Cookie', '')
+    for part in raw.split(';'):
+        key, _, value = part.strip().partition('=')
+        if key == SESSION_COOKIE:
+            return urllib.parse.unquote(value)
+    return None
+
+
+def _is_authenticated(handler):
+    return _session_valid(_cookie_token(handler))
+
+
+def _same_origin(handler):
+    """Bloquea CSRF de otros sitios. Los clientes sin Origin (curl) siguen
+    necesitando sesión válida para los endpoints protegidos."""
+    origin = handler.headers.get('Origin')
+    if not origin:
+        return True
+    try:
+        parsed = urllib.parse.urlsplit(origin)
+        return parsed.netloc.lower() == handler.headers.get('Host', '').lower()
+    except Exception:
+        return False
+
+
+def _client_ip(handler):
+    return handler.client_address[0] if handler.client_address else 'unknown'
+
+
+def _rate_limit(handler, bucket, limit, window):
+    key = (_client_ip(handler), bucket)
+    now = time.time()
+    with RATE_LOCK:
+        count, start = RATE_BUCKETS.get(key, (0, now))
+        if now - start > window:
+            count, start = 0, now
+        count += 1
+        RATE_BUCKETS[key] = (count, start)
+        return count <= limit
+
+
+def _proxy_url_allowed(url):
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        if parsed.scheme != 'https':
+            return False
+        host = (parsed.hostname or '').lower()
+        if host not in PROXY_ALLOW_HOSTS:
+            return False
+        try:
+            ip = ipaddress.ip_address(host)
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                return False
+        except ValueError:
+            pass
+        return True
+    except Exception:
+        return False
+
+
 # ── HTTP Handler ──
 class Handler(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('X-Robots-Tag', 'noindex, nofollow, noarchive')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Permissions-Policy', 'geolocation=(), camera=(), microphone=(self)')
+        self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+        self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
+        self.send_header(
+            'Content-Security-Policy',
+            "default-src 'self' https: data: blob:; "
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; "
+            "style-src 'self' 'unsafe-inline' https:; "
+            "img-src 'self' data: blob: https:; "
+            "connect-src 'self' https:; "
+            "font-src 'self' data: https:; "
+            "media-src 'self' data: blob: https:; "
+            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+        )
+        super().end_headers()
+
+    def send_head(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if path == '/index.html':
+            self.path = '/SCEL_ATC_Radar.html'
+            path = '/SCEL_ATC_Radar.html'
+        if path not in STATIC_ALLOW:
+            self.send_error(404, 'Not found')
+            return None
+        return super().send_head()
+
+    def _send_json(self, data, cache_status='OK', status=200):
+        self.send_response(status)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Cache', cache_status)
+        self.end_headers()
+        self._safe_write(data)
+
+    def _send_auth_error(self):
+        self._send_json(json.dumps({'ok': False, 'error': 'No autenticado'}).encode(), 'AUTH', 401)
+
+    def _send_rate_error(self):
+        self._send_json(json.dumps({'ok': False, 'error': 'Demasiadas solicitudes'}).encode(), 'RATE', 429)
+
+    def _handle_session(self):
+        self._send_json(json.dumps({'ok': True, 'authenticated': _is_authenticated(self)}).encode(), 'OK')
+
+    def _handle_logout(self):
+        token = _cookie_token(self)
+        if token:
+            with SESSIONS_LOCK:
+                SESSIONS.pop(token, None)
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Set-Cookie', f'{SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
+        self.end_headers()
+        self._safe_write(json.dumps({'ok': True}).encode())
+
+    def _handle_login(self):
+        if not _same_origin(self):
+            return self._send_json(json.dumps({'ok': False, 'error': 'Origen no permitido'}).encode(), 'ORIGIN', 403)
+        if not _rate_limit(self, 'login', 5, 60):
+            return self._send_rate_error()
+        try:
+            length = int(self.headers.get('Content-Length') or 0)
+            if length > 4096:
+                raise ValueError('payload demasiado grande')
+            raw = self.rfile.read(length) if length > 0 else b''
+            data = json.loads(raw.decode('utf-8'))
+            user = str(data.get('user', '')).strip()
+            password = str(data.get('password', ''))
+        except Exception:
+            return self._send_json(json.dumps({'ok': False, 'error': 'Solicitud inválida'}).encode(), 'ERR', 400)
+        if not user or not password:
+            return self._send_json(json.dumps({'ok': False, 'error': 'Usuario y contraseña requeridos'}).encode(), 'ERR', 400)
+        if not _verify_password(user, password):
+            return self._send_json(json.dumps({'ok': False, 'error': 'Usuario o contraseña incorrectos'}).encode(), 'ERR', 401)
+        token = _new_session()
+        secure = '; Secure' if (self.headers.get('X-Forwarded-Proto') or '').lower() == 'https' else ''
+        cookie = (f'{SESSION_COOKIE}={urllib.parse.quote(token)}; HttpOnly; SameSite=Strict; '
+                  f'Path=/; Max-Age={SESSION_TTL}{secure}')
+        body = json.dumps({'ok': True, 'user': user}).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Set-Cookie', cookie)
+        self.end_headers()
+        self._safe_write(body)
+
     def do_GET(self):
-        if self.path.startswith(FR24_PREFIX):
+        path = urllib.parse.urlsplit(self.path).path
+        if path == '/':
+            self.send_response(302)
+            self.send_header('Location', '/SCEL_ATC_Radar.html')
+            self.end_headers()
+            return
+        if path == '/api/session':
+            return self._handle_session()
+        if path == '/api/logout':
+            return self._handle_logout()
+        if path.startswith('/live/') or path.startswith(PROXY_PREFIX):
+            if not _is_authenticated(self):
+                return self._send_auth_error()
+            if not _rate_limit(self, 'live', 120, 60):
+                return self._send_rate_error()
+        if path.startswith(FR24_PREFIX):
             return self._handle_fr24()
-        if self.path.startswith(OSKY_PREFIX):
+        if path.startswith(OSKY_PREFIX):
             return self._handle_opensky()
-        if self.path.startswith(AIRNAV_PREFIX):
+        if path.startswith(AIRNAV_PREFIX):
             return self._handle_airnav()
-        if self.path.startswith(LIVE_PREFIX):
+        if path.startswith(ADSBFI_PREFIX):
+            return self._handle_adsbfi()
+        if path.startswith(LIVE_PREFIX):
             return self._handle_live_chile()
-        if self.path.startswith(PROXY_PREFIX):
+        if path.startswith(FFM_PREFIX):
+            return self._handle_ffm()
+        if path.startswith(PROXY_PREFIX):
             return self._handle_proxy()
         return super().do_GET()
 
     def do_POST(self):
         """Guarda fraseologia_editada.json (panel FRASES) y datos_offline.json (sección OFFLINE)."""
-        if self.path == '/save/fraseologia':
+        path = urllib.parse.urlsplit(self.path).path
+        if path == '/api/login':
+            return self._handle_login()
+        if path == '/api/logout':
+            return self._handle_logout()
+        if not _same_origin(self):
+            return self._send_json(json.dumps({'ok': False, 'error': 'Origen no permitido'}).encode(), 'ORIGIN', 403)
+        if not _is_authenticated(self):
+            return self._send_auth_error()
+        if not _rate_limit(self, 'save', 30, 60):
+            return self._send_rate_error()
+        if path == '/save/fraseologia':
             try:
                 ln = int(self.headers.get('Content-Length') or 0)
                 raw = self.rfile.read(ln) if ln > 0 else b''
@@ -468,15 +815,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         now = time.time()
         with _cache_lock:
             c = _cache.get(cache_key)
-            if c and now - c[1] < CACHE_TTL:
+            if c and now - c[1] < LOL_TTL:
                 self._send_json(c[0], 'HIT')
                 return
         try:
             url = f'{ADSB_LOL_BASE}/{lat}/{lon}/{r}'
-            req = urllib.request.Request(url, headers={
+            headers = {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
                 'Accept': 'application/json',
-            })
+            }
+            if ADSB_LOL_KEY:
+                headers['x-api-key'] = ADSB_LOL_KEY
+            req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT) as resp:
                 raw = resp.read()
             raw_json = json.loads(raw)
@@ -496,7 +846,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             else:
                 self.send_response(e.code)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Access-Control-Allow-Origin', '*')
+                
                 self.end_headers()
                 self._safe_write(json.dumps({'ac': [], 'error': str(e)}).encode())
         except Exception as e:
@@ -507,13 +857,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             else:
                 self.send_response(502)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Access-Control-Allow-Origin', '*')
+                
                 self.end_headers()
                 self._safe_write(json.dumps({'ac': [], 'error': str(e)}).encode())
 
-    def _handle_opensky(self):
-        """OpenSky Network — Chile bounding box, no auth needed (~10-50 aircraft)."""
-        cache_key = 'opensky_chile'
+    def _handle_adsbfi(self):
+        """adsb.fi open data — point/radius up to 250 NM, no key, 1 req/s."""
+        params = {}
+        if '?' in self.path:
+            qs = self.path.split('?', 1)[1]
+            for kv in qs.split('&'):
+                k, v = kv.split('=', 1) if '=' in kv else (kv, '')
+                params[k] = v
+        lat = float(params.get('lat', '-33.45'))
+        lon = float(params.get('lon', '-70.66'))
+        r = min(250, max(1, int(float(params.get('r', '250')))))
+        cache_key = f'adsbfi_{lat}_{lon}_{r}'
         now = time.time()
         with _cache_lock:
             c = _cache.get(cache_key)
@@ -521,12 +880,131 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(c[0], 'HIT')
                 return
         try:
-            # Chile bounding box
-            url = f'https://opensky-network.org/api/states/all?lamin={CL_LAT_MIN}&lamax={CL_LAT_MAX}&lomin={CL_LON_MIN}&lomax={CL_LON_MAX}'
-            req = urllib.request.Request(url, headers={
+            aircraft = _fetch_adsbfi(lat, lon, r)
+            result = json.dumps({
+                'ac': aircraft, 'total': len(aircraft), 'source': 'adsb.fi'
+            }).encode()
+            with _cache_lock:
+                _cache[cache_key] = (result, now)
+            self._send_json(result, 'MISS')
+        except urllib.error.HTTPError as e:
+            with _cache_lock:
+                stale = _cache.get(cache_key)
+            if stale:
+                self._send_json(stale[0], 'STALE')
+            else:
+                self.send_response(e.code)
+                self.send_header('Content-Type', 'application/json')
+                
+                self.end_headers()
+                self._safe_write(json.dumps({'ac': [], 'error': str(e)}).encode())
+        except Exception as e:
+            with _cache_lock:
+                stale = _cache.get(cache_key)
+            if stale:
+                self._send_json(stale[0], 'STALE')
+            else:
+                self.send_response(502)
+                self.send_header('Content-Type', 'application/json')
+                
+                self.end_headers()
+                self._safe_write(json.dumps({'ac': [], 'error': str(e)}).encode())
+
+    def _handle_ffm(self):
+        """FreeFlightMap 250 NM area (free key; aggregates adsb.lol/adsb.fi)."""
+        if not FFM_API_KEY:
+            self._send_json(json.dumps({'ac': [], 'total': 0, 'source': 'freeflightmap', 'configured': False}).encode(), 'NOKEY')
+            return
+        params = {}
+        if '?' in self.path:
+            qs = self.path.split('?', 1)[1]
+            for kv in qs.split('&'):
+                k, v = kv.split('=', 1) if '=' in kv else (kv, '')
+                params[k] = v
+        lat = float(params.get('lat', '-33.45'))
+        lon = float(params.get('lon', '-70.66'))
+        r = min(250, max(1, int(float(params.get('r', '250')))))
+        cache_key = f'ffm_{lat}_{lon}_{r}'
+        now = time.time()
+        with _cache_lock:
+            c = _cache.get(cache_key)
+            if c and now - c[1] < FFM_TTL:
+                self._send_json(c[0], c[2] if len(c) > 2 else 'MISS')
+                return
+        try:
+            url = f'{FFM_BASE}/v1/positions?lat={lat}&lon={lon}&radiusNm={r}'
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+                'X-API-Key': FFM_API_KEY,
+                'Accept': 'application/json',
+            }
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT) as resp:
+                raw = resp.read()
+            raw_json = json.loads(raw)
+            ac_list = []
+            for a in raw_json.get('aircraft', []):
+                ac_list.append({
+                    'hex': (a.get('hex') or '').lower(),
+                    'flight': (a.get('callsign') or '').strip(),
+                    'lat': a.get('lat'),
+                    'lon': a.get('lon'),
+                    'alt_baro': a.get('altitude') if a.get('altitude') is not None else 0,
+                    'gs': a.get('groundSpeed') if a.get('groundSpeed') is not None else 0,
+                    'track': a.get('track') if a.get('track') is not None else 0,
+                    'squawk': a.get('squawk') or '',
+                    'r': a.get('registration') or '',
+                    't': a.get('type') or '',
+                })
+            total = len(ac_list)
+            result = json.dumps({'ac': ac_list, 'total': total, 'source': 'freeflightmap'}).encode()
+            with _cache_lock:
+                _cache[cache_key] = (result, now, 'MISS')
+            self._send_json(result, 'MISS')
+            print(f'[FreeFlightMap] Served {total} aircraft')
+        except urllib.error.HTTPError as e:
+            with _cache_lock:
+                stale = _cache.get(cache_key)
+            if stale:
+                self._send_json(stale[0], stale[2] if len(stale) > 2 else 'STALE')
+                print(f'[FreeFlightMap] HTTP error {e.code} — serving stale cache')
+            else:
+                self.send_response(e.code)
+                self.send_header('Content-Type', 'application/json')
+                
+                self.end_headers()
+                self._safe_write(json.dumps({'ac': [], 'error': str(e), 'source': 'freeflightmap'}).encode())
+        except Exception as e:
+            with _cache_lock:
+                stale = _cache.get(cache_key)
+            if stale:
+                self._send_json(stale[0], stale[2] if len(stale) > 2 else 'STALE')
+                print(f'[FreeFlightMap] Error {e} — serving stale cache')
+            else:
+                self.send_response(502)
+                self.send_header('Content-Type', 'application/json')
+                
+                self.end_headers()
+                self._safe_write(json.dumps({'ac': [], 'error': str(e), 'source': 'freeflightmap'}).encode())
+
+    def _handle_opensky(self):
+        """OpenSky Network — 250 NM N/S box; optional OAuth2 for 10x credits."""
+        cache_key = 'opensky_chile'
+        now = time.time()
+        with _cache_lock:
+            c = _cache.get(cache_key)
+            if c and now - c[1] < OSKY_TTL:
+                self._send_json(c[0], 'HIT')
+                return
+        try:
+            # Caja 250 NM N/S de SCEL (~24 sq° = 1 crédito anónimo)
+            url = f'https://opensky-network.org/api/states/all?lamin={OSKY_LAT_MIN}&lamax={OSKY_LAT_MAX}&lomin={OSKY_LON_MIN}&lomax={OSKY_LON_MAX}'
+            headers = {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
                 'Accept': 'application/json',
-            })
+            }
+            headers.update(_opensky_headers())
+            req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT) as resp:
                 raw = resp.read()
             raw_json = json.loads(raw)
@@ -564,7 +1042,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             else:
                 self.send_response(502)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Access-Control-Allow-Origin', '*')
+                
                 self.end_headers()
                 self._safe_write(json.dumps({'ac': [], 'error': str(e)}).encode())
 
@@ -596,7 +1074,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             else:
                 self.send_response(502)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Access-Control-Allow-Origin', '*')
+                
                 self.end_headers()
                 self._safe_write(json.dumps({'ac': [], 'error': err or 'no_data', 'source': 'airnav'}).encode())
         except Exception as e:
@@ -607,7 +1085,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             else:
                 self.send_response(502)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Access-Control-Allow-Origin', '*')
+                
                 self.end_headers()
                 self._safe_write(json.dumps({'ac': [], 'error': str(e)}).encode())
 
@@ -620,6 +1098,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             target_url = urllib.parse.unquote(raw_path)
         if not target_url.startswith('http'):
             self.send_error(400, 'Bad proxy URL')
+            return
+        if not _proxy_url_allowed(target_url):
+            self.send_error(403, 'URL no permitida por el proxy')
             return
         now = time.time()
         with _cache_lock:
@@ -641,25 +1122,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             body = e.read() if hasattr(e, 'read') else b'{}'
             self.send_response(e.code)
             self.send_header('Content-Type', 'application/json')
-            self.send_header('Access-Control-Allow-Origin', '*')
+            
             self.end_headers()
             self._safe_write(body if body else json.dumps({'error': str(e)}).encode())
         except Exception as e:
             self.send_response(502)
             self.send_header('Content-Type', 'application/json')
-            self.send_header('Access-Control-Allow-Origin', '*')
+            
             self.end_headers()
             self._safe_write(json.dumps({'error': str(e)}).encode())
-
-    def _send_json(self, data, cache_status):
-        self.send_response(200)
-        self.send_header('Content-Type', 'application/json')
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', '*')
-        self.send_header('X-Cache', cache_status)
-        self.end_headers()
-        self._safe_write(data)
 
     def _safe_write(self, data):
         """Write response bytes, tolerating clients that aborted the request
@@ -673,10 +1144,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             pass
 
     def do_OPTIONS(self):
-        self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', '*')
+        self.send_response(204)
+        self.send_header('Allow', 'GET, POST, OPTIONS')
         self.end_headers()
 
     def log_message(self, format, *args):
@@ -691,13 +1160,17 @@ class ThreadedHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 if __name__ == '__main__':
-    os.chdir(os.path.dirname(os.path.abspath(__file__)))
-    with ThreadedHTTPServer(('0.0.0.0', PORT), Handler) as httpd:
+    os.chdir(ROOT_DIR)
+    with ThreadedHTTPServer((HOST, PORT), Handler) as httpd:
         print('  SCEL ATC Radar — Servidor activo')
         print(f'  http://localhost:{PORT}/SCEL_ATC_Radar.html')
+        if HOST not in ('127.0.0.1', 'localhost'):
+            print(f'  [AVISO] Escuchando en {HOST}:{PORT}. Expuesto a la red.')
         print(f'  FR24:  {PORT}/live/fr24')
         print(f'  ADSB:  {PORT}/live/chile')
+        print(f'  ADSBfi:{PORT}/live/adsbfi')
         print(f'  AIRNAV:{PORT}/live/airnav')
+        print(f'  FreeFlightMap:{PORT}/live/ffm')
         print(f'  Proxy: {PORT}/proxy/<url>')
         print(f'  Cache: {CACHE_TTL}s  |  Ctrl+C para detener')
         try:

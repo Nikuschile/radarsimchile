@@ -876,7 +876,7 @@ const NAVAIDS = {
 };
 // Unión publicada de llegada: EROLO2D termina en VOVPO y únicamente enlaza
 // con la aproximación RT17R (IAC 20 RNP T RWY 17R).
-const STAR_APPROACH_LINKS={'EROLO2D_17L':'RT17R'};
+const STAR_APPROACH_LINKS={'EROLO2D_17L':'RT17R','SUKSA2A':'RZ17R'};
 
 // ════════════════════════════════════════════════════
 //  WAYPOINTS — SCEL AIP Chile AMDT 102 · 14 MAY 2026

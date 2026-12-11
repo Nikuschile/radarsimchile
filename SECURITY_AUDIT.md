@@ -229,4 +229,52 @@ No se encontró un punto claro de ejecución de comandos ni de SQL: el proyecto 
 - `.gitignore`
 - `robots.txt`
 - `private/users.json` (nuevo, no commitear)
-- `private/set_password.py` (herramienta local, no commitear)
+ - `private/set_password.py` (herramienta local, no commitear)
+
+## 7. Actualización 2026-12-11
+
+### Nuevos hallazgos
+
+- **XSS en sinks de `innerHTML`**: `showLiveCtx` (línea ~6829), `openStarPicker` (línea ~7963), `_frasesCard`/`_frasesRender` (líneas ~10605‑10631), `_offCard` (línea ~11006), resultado de formulario (líneas ~11395/11434). Los valores se insertan sin escapar, permitiendo XSS reflejado o almacenado.
+
+- **Clave TTS Azure en `localStorage`**: bajo `LSKEY='scel_voz_motor_v1'`; la región `st.region` se interpoló en `https://<region>.tts.speech.microsoft.com/...` sin validación, lo que permite exfiltrar la clave a un host arbitrario si el HTML es manipulado.
+
+- **Token Mapbox `pk.*`**: incluido públicamente en `GMAP_TILE_URL`; recomendación restringir por dominio en el panel de Mapbox.
+
+- **Proxies CORS públicos**: la app usa `api.allorigins.win`, `api.codetabs.com`, `api.cors.lol`, `r.jina.ai`; riesgo de integridad/privacidad; considerar proxies propios o validación de respuestas.
+
+- **Reverse tabnabbing**: `window.open(AIPMAP_URL, ...)` sin `noopener,noreferrer`; añadir al segundo argumento.
+
+- **Despliegue stale y `editor_callsigns.html`**: `netlify-deploy` contiene índice antiguo y `editor_callsigns.html` no copiado por `actualizar_deploy.bat` pero se sube al arrastrar la carpeta completa; limpiar y ejecutar el bat.
+
+- **CSP**: incluye `'unsafe-inline'` y `'unsafe-eval'` por compatibilidad; quitar `'unsafe-eval'` al no haber uso de `eval` ni `new Function` en el código.
+
+- **Sin límite de cuerpo POST** en `/save/*` de `server.py` y `server.js`; añadir cap tamaño máximo (1 MB) para evitar DoS.
+
+- **Caché sin límite** en `server.py` y `server.js` con claves arbitrarias `lat/lon/r`; añadir TTL y tamaño máximo.
+
+- **Validación de parámetros** en `/live/chile` y `/proxy/`; `lat`/`lon` deben ser finitos y `r` limitado (1‑250).
+
+- **ACL NTFS en `private/users.json`**: legible y modificable por cualquier usuario local; restringir a propietario y Administradores con `icacls`.
+
+- **Historial Git** posible `users.xml` con contraseña en texto plano; si se subió antes, rotar contraseña y purgar historial.
+
+- **Logout CSRF** posible en `server.py` si `SameSite=Strict` no suficiente; añadir `Origin` check o `SameSite=Lax`.
+
+### Recomendaciones de parcheo
+
+1. Escapar todo `innerHTML` con función `_escHtml` (o `textContent`) en los sinks listados.
+2. Añadir límite de tamaño a `readBody` en `server.py` y `server.js` (ej. 1 MB).
+3. Validar `lat`, `lon` finitos y `r` en rangos permitidos en `/live/chile` y `/proxy/`.
+4. Restringir `Secure` cookie solo en HTTPS directo; añadir `X-Forwarded-Proto` solo detrás de proxy de confianza.
+5. Añadir `SameSite=Lax` o `Strict` y `Origin` check a logout.
+6. Ejecutar `python -m py_compile server.py live_server.py` y `node --check server.js` después de parchear.
+7. Limpiar `netlify-deploy` de archivos no deseados y ejecutar `actualizar_deploy.bat` para reflejar whitelist.
+8. Rotar contraseña con `private/set_password.py` y asegurar que `private/` tenga ACL restrictiva.
+
+### Verificación posterior
+
+- Probar que `GET /fraseologia_editada.json` y `GET /datos_offline.json` requieren sesión (401 si no).
+- Confirmar que `/proxy/http://...` devuelve 403 sin sesión.
+- Revisar cabeceras CSP en respuesta `GET /`.
+- Ejecutar pruebas de humo contra login, sesión y live.

@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  RADARSIM1 — Escenario de llegadas simultáneas SCEL ATC
+  30 aeronaves simultáneas con diferentes STARS
+  Niveles de aparición y autorizados según addendum 7 y 8.
+
+  CORRECCIONES (auditoría 2026-12-13):
+   · Horas convertidas a formato 24 h "HH:MM" (antes "8:00 AM" rompía el
+     regex ^\d{1,2}:\d{2}$ del loader y rechazaba TODOS los vuelos).
+   · Niveles coherentes con la semántica del loader: flAct ≥ flCcl ≥ flReq
+     (el vuelo aparece en flAct, desciende a flCcl y el piloto solicita flReq).
+   · flAct respeta el mínimo publicado por STAR:
+       UMKAL7C FL240 · EROLO8A/SIMOK7B/SUKSA2A FL290 · ASIMO7D FL310 (cruce FM250).
+   · Niveles dentro de rango operacional (FL280–FL380), sin FL450/FL580.
+  startTime="08:00" fija el reloj simulado al primer vuelo.
+-->
+<scenario name="RADARSIM1 — Llegadas Simultáneas SCEL" startTime="08:00">
+
+  <!-- Vuelo 1: desde el norte vía UMKAL -->
+  <flight time="08:00"
+          callsign="LA700"
+          type="A320"
+          star="UMKAL7C"
+          flAct="F310"
+          flCcl="F260"
+          flReq="F170" />
+
+  <!-- Vuelo 2: desde el norte vía ASIMO -->
+  <flight time="08:01"
+          callsign="AY201"
+          type="A321"
+          star="ASIMO7D"
+          flAct="F310"
+          flCcl="F250"
+          flReq="F150" />
+
+  <!-- Vuelo 3: desde el noreste vía EROLO -->
+  <flight time="08:02"
+          callsign="TJ801"
+          type="A320"
+          star="EROLO8A"
+          flAct="F320"
+          flCcl="F290"
+          flReq="F180" />
+
+  <!-- Vuelo 4: desde el norte vía SIMOK -->
+  <flight time="08:03"
+          callsign="DL301"
+          type="A321"
+          star="SIMOK7B"
+          flAct="F330"
+          flCcl="F300"
+          flReq="F190" />
+
+  <!-- Vuelo 5: desde el sur vía SUKSA -->
+  <flight time="08:04"
+          callsign="LA701"
+          type="A320"
+          star="SUKSA2A"
+          flAct="F310"
+          flCcl="F290"
+          flReq="F170" />
+
+  <!-- Vuelo 6: desde el norte vía UMKAL (segunda tanda) -->
+  <flight time="08:10"
+          callsign="LA702"
+          type="A320"
+          star="UMKAL7C"
+          flAct="F300"
+          flCcl="F250"
+          flReq="F160" />
+
+  <!-- Vuelo 7: desde el norte vía SIMOK (segunda tanda) -->
+  <flight time="08:11"
+          callsign="AY202"
+          type="A321"
+          star="SIMOK7B"
+          flAct="F340"
+          flCcl="F290"
+          flReq="F180" />
+
+  <!-- Vuelo 8: desde el noreste vía EROLO (segunda tanda) -->
+  <flight time="08:12"
+          callsign="TJ802"
+          type="A320"
+          star="EROLO8A"
+          flAct="F330"
+          flCcl="F300"
+          flReq="F190" />
+
+  <!-- Vuelo 9: desde el norte vía ASIMO (segunda tanda) -->
+  <flight time="08:13"
+          callsign="DL302"
+          type="A321"
+          star="ASIMO7D"
+          flAct="F310"
+          flCcl="F250"
+          flReq="F150" />
+
+  <!-- Vuelo 10: desde el sur vía SUKSA (segunda tanda) -->
+  <flight time="08:14"
+          callsign="LA703"
+          type="A320"
+          star="SUKSA2A"
+          flAct="F320"
+          flCcl="F290"
+          flReq="F170" />
+
+  <!-- Vuelo 11: desde el norte vía UMKAL (tercera tanda) -->
+  <flight time="08:20"
+          callsign="LA704"
+          type="A320"
+          star="UMKAL7C"
+          flAct="F290"
+          flCcl="F240"
+          flReq="F150" />
+
+  <!-- Vuelo 12: desde el norte vía SIMOK (tercera tanda) -->
+  <flight time="08:21"
+          callsign="AY203"
+          type="A321"
+          star="SIMOK7B"
+          flAct="F350"
+          flCcl="F310"
+          flReq="F200" />
+
+  <!-- Vuelo 13: desde el noreste vía EROLO (tercera tanda) -->
+  <flight time="08:22"
+          callsign="TJ803"
+          type="A320"
+          star="EROLO8A"
+          flAct="F340"
+          flCcl="F290"
+          flReq="F180" />
+
+  <!-- Vuelo 14: desde el norte vía ASIMO (tercera tanda) -->
+  <flight time="08:23"
+          callsign="DL303"
+          type="A321"
+          star="ASIMO7D"
+          flAct="F310"
+          flCcl="F250"
+          flReq="F150" />
+
+  <!-- Vuelo 15: desde el sur vía SUKSA (tercera tanda) -->
+  <flight time="08:24"
+          callsign="LA705"
+          type="A320"
+          star="SUKSA2A"
+          flAct="F300"
+          flCcl="F290"
+          flReq="F160" />
+
+  <!-- Vuelo 16: desde el norte vía UMKAL (cuarta tanda) -->
+  <flight time="08:30"
+          callsign="LA706"
+          type="A320"
+          star="UMKAL7C"
+          flAct="F280"
+          flCcl="F240"
+          flReq="F150" />
+
+  <!-- Vuelo 17: desde el norte vía SIMOK (cuarta tanda) -->
+  <flight time="08:31"
+          callsign="AY204"
+          type="A321"
+          star="SIMOK7B"
+          flAct="F360"
+          flCcl="F310"
+          flReq="F200" />
+
+  <!-- Vuelo 18: desde el noreste vía EROLO (cuarta tanda) -->
+  <flight time="08:32"
+          callsign="TJ804"
+          type="A320"
+          star="EROLO8A"
+          flAct="F330"
+          flCcl="F300"
+          flReq="F190" />
+
+  <!-- Vuelo 19: desde el norte vía ASIMO (cuarta tanda) -->
+  <flight time="08:33"
+          callsign="DL304"
+          type="A321"
+          star="ASIMO7D"
+          flAct="F310"
+          flCcl="F250"
+          flReq="F150" />
+
+  <!-- Vuelo 20: desde el sur vía SUKSA (cuarta tanda) -->
+  <flight time="08:34"
+          callsign="LA707"
+          type="A320"
+          star="SUKSA2A"
+          flAct="F290"
+          flCcl="F290"
+          flReq="F160" />
+
+  <!-- Vuelo 21: desde el norte vía UMKAL (quinta tanda) -->
+  <flight time="08:40"
+          callsign="LA708"
+          type="A320"
+          star="UMKAL7C"
+          flAct="F290"
+          flCcl="F240"
+          flReq="F150" />
+
+  <!-- Vuelo 22: desde el norte vía SIMOK (quinta tanda) -->
+  <flight time="08:41"
+          callsign="AY205"
+          type="A321"
+          star="SIMOK7B"
+          flAct="F370"
+          flCcl="F320"
+          flReq="F210" />
+
+  <!-- Vuelo 23: desde el noreste vía EROLO (quinta tanda) -->
+  <flight time="08:42"
+          callsign="TJ805"
+          type="A320"
+          star="EROLO8A"
+          flAct="F320"
+          flCcl="F290"
+          flReq="F170" />
+
+  <!-- Vuelo 24: desde el norte vía ASIMO (quinta tanda) -->
+  <flight time="08:43"
+          callsign="DL305"
+          type="A321"
+          star="ASIMO7D"
+          flAct="F310"
+          flCcl="F250"
+          flReq="F150" />
+
+  <!-- Vuelo 25: desde el sur vía SUKSA (quinta tanda) -->
+  <flight time="08:44"
+          callsign="LA709"
+          type="A320"
+          star="SUKSA2A"
+          flAct="F300"
+          flCcl="F290"
+          flReq="F160" />
+
+  <!-- Vuelo 26: desde el norte vía UMKAL (sexta tanda) -->
+  <flight time="08:50"
+          callsign="LA710"
+          type="A320"
+          star="UMKAL7C"
+          flAct="F280"
+          flCcl="F240"
+          flReq="F150" />
+
+  <!-- Vuelo 27: desde el norte vía SIMOK (sexta tanda) -->
+  <flight time="08:51"
+          callsign="AY206"
+          type="A321"
+          star="SIMOK7B"
+          flAct="F380"
+          flCcl="F320"
+          flReq="F210" />
+
+  <!-- Vuelo 28: desde el noreste vía EROLO (sexta tanda) -->
+  <flight time="08:52"
+          callsign="TJ806"
+          type="A320"
+          star="EROLO8A"
+          flAct="F310"
+          flCcl="F290"
+          flReq="F170" />
+
+  <!-- Vuelo 29: desde el norte vía ASIMO (sexta tanda) -->
+  <flight time="08:53"
+          callsign="DL306"
+          type="A321"
+          star="ASIMO7D"
+          flAct="F310"
+          flCcl="F250"
+          flReq="F150" />
+
+  <!-- Vuelo 30: desde el sur vía SUKSA (sexta tanda) -->
+  <flight time="08:54"
+          callsign="LA711"
+          type="A320"
+          star="SUKSA2A"
+          flAct="F290"
+          flCcl="F290"
+          flReq="F160" />
+
+</scenario>

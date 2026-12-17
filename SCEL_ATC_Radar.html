@@ -1728,8 +1728,8 @@ if(typeof COAST_XY==='undefined'||typeof BORDER_XY==='undefined'){
       </div>
       <div class="nvd-item">
         <div class="nvd-ico">🗼</div>
-        <div><b>TRANSFER / ACCEPT DESDE LA ETIQUETA</b>
-          <span>Clic derecho sobre la etiqueta radar ? TRANSFER entrega el tr?nsito a otra dependencia; ACCEPT lo acepta desde otra dependencia y la etiqueta pasa a azul de control radar.</span>
+        <div><b>CONTACTAR TWR DESDE LA ETIQUETA</b>
+          <span>Clic derecho sobre la etiqueta radar → botón CTC TWR: transfiere a Santiago Torre 118.1, la misma acción del panel de comandos.</span>
         </div>
       </div>
       <div class="nvd-item">
@@ -2411,59 +2411,59 @@ if(typeof COAST_XY==='undefined'||typeof BORDER_XY==='undefined'){
   </div>
 </div>
 
-<div id="holdCtxPopup" style="display:none;position:fixed;z-index:300;min-width:118px;max-width:132px;padding:6px 7px;background:linear-gradient(180deg,rgba(28,36,44,.98),rgba(16,22,29,.98));border:1px solid rgba(126,170,196,.28);border-radius:8px;box-shadow:0 12px 28px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04) inset;font-family:'Share Tech Mono',monospace;color:#d7e6ef;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;padding-bottom:4px;border-bottom:1px solid rgba(126,170,196,.18)">
-    <div style="display:flex;align-items:center;gap:5px;min-width:0">
-      <span style="width:5px;height:5px;border-radius:50%;background:#4fd3c4;box-shadow:0 0 7px rgba(79,211,196,.6);flex:0 0 auto"></span>
-      <span style="color:#eaf6fb;font-weight:700;font-size:10px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="ctxLabel">---</span>
+<div id="holdCtxPopup" style="display:none;position:fixed;z-index:300;min-width:170px;max-width:190px;padding:8px 9px;background:linear-gradient(180deg,rgba(28,36,44,.98),rgba(16,22,29,.98));border:1px solid rgba(126,170,196,.24);border-radius:10px;box-shadow:0 14px 34px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03) inset;font-family:'Share Tech Mono',monospace;color:#d7e6ef;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;padding-bottom:6px;border-bottom:1px solid rgba(126,170,196,.16)">
+    <div style="display:flex;align-items:center;gap:7px;min-width:0">
+      <span style="width:6px;height:6px;border-radius:50%;background:#4fd3c4;box-shadow:0 0 8px rgba(79,211,196,.55);flex:0 0 auto"></span>
+      <span style="color:#eaf6fb;font-weight:700;font-size:12px;letter-spacing:1.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="ctxLabel">---</span>
     </div>
-    <button onclick="closeHoldCtx()" aria-label="Cerrar" style="cursor:pointer;color:#9fb3c2;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);width:18px;height:18px;border-radius:5px;font-size:12px;line-height:1;padding:0">?</button>
+    <button onclick="closeHoldCtx()" aria-label="Cerrar" style="cursor:pointer;color:#8fa6b5;background:transparent;border:1px solid rgba(255,255,255,.08);width:22px;height:22px;border-radius:6px;font-size:13px;line-height:1;padding:0">?</button>
   </div>
 
-  <div style="display:flex;flex-direction:column;gap:3px;margin-bottom:6px">
-    <span id="ctxTabHold" onclick="switchCtxTab('hold')" style="cursor:pointer;font-size:9px;font-weight:700;padding:5px 6px;border-radius:5px;letter-spacing:1px;text-align:center;background:rgba(61,214,195,.14);color:#4fe0cd;border:1px solid rgba(61,214,195,.55)">HOLD</span>
-    <span id="ctxTabDct" onclick="switchCtxTab('dct')" style="cursor:pointer;font-size:9px;font-weight:700;padding:5px 6px;border-radius:5px;letter-spacing:1px;text-align:center;background:rgba(255,255,255,.03);color:#9fb3c2;border:1px solid rgba(255,255,255,.10)">DCT</span>
-    <span id="ctxTabOpc" onclick="switchCtxTab('opc')" style="cursor:pointer;font-size:9px;font-weight:700;padding:5px 6px;border-radius:5px;letter-spacing:1px;text-align:center;background:rgba(255,255,255,.03);color:#9fb3c2;border:1px solid rgba(255,255,255,.10)">OPCODE</span>
-    <span id="ctxTabTxt" onclick="switchCtxTab('txt')" style="cursor:pointer;font-size:9px;font-weight:700;padding:5px 6px;border-radius:5px;letter-spacing:1px;text-align:center;background:rgba(255,255,255,.03);color:#9fb3c2;border:1px solid rgba(255,255,255,.10)">TXT</span>
+  <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px">
+    <span id="ctxTabHold" onclick="switchCtxTab('hold')" style="cursor:pointer;font-size:10px;font-weight:700;padding:6px 8px;border-radius:6px;letter-spacing:1.2px;text-align:center;background:rgba(255,255,255,.08);color:#3dd6c3;border:1px solid #3dd6c3">HOLD</span>
+    <span id="ctxTabDct" onclick="switchCtxTab('dct')" style="cursor:pointer;font-size:10px;font-weight:700;padding:6px 8px;border-radius:6px;letter-spacing:1.2px;text-align:center;background:rgba(255,255,255,.03);color:#9fb3c2;border:1px solid rgba(255,255,255,.08)">DCT</span>
+    <span id="ctxTabOpc" onclick="switchCtxTab('opc')" style="cursor:pointer;font-size:10px;font-weight:700;padding:6px 8px;border-radius:6px;letter-spacing:1.2px;text-align:center;background:rgba(255,255,255,.03);color:#9fb3c2;border:1px solid rgba(255,255,255,.08)">OPCODE</span>
+    <span id="ctxTabTxt" onclick="switchCtxTab('txt')" style="cursor:pointer;font-size:10px;font-weight:700;padding:6px 8px;border-radius:6px;letter-spacing:1.2px;text-align:center;background:rgba(255,255,255,.03);color:#9fb3c2;border:1px solid rgba(255,255,255,.08)">TXT</span>
   </div>
 
-  <button onclick="transferTwrCtx()" title="Transferir a otra dependencia" style="width:100%;margin-bottom:5px;padding:7px 6px;background:rgba(61,214,195,.20);color:#b8fff2;border:1px solid rgba(61,214,195,.60);border-radius:6px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700;letter-spacing:1.2px;text-align:center;box-shadow:0 0 0 1px rgba(61,214,195,.12) inset,0 2px 8px rgba(0,0,0,.35);text-shadow:0 0 6px rgba(61,214,195,.35)">TRANSFER</button>
-  <button onclick="acceptDepCtx()" title="Aceptar tr?nsito desde otra dependencia" style="width:100%;margin-bottom:6px;padding:7px 6px;background:rgba(255,159,67,.22);color:#ffd0a0;border:1px solid rgba(255,159,67,.62);border-radius:6px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700;letter-spacing:1.2px;text-align:center;box-shadow:0 0 0 1px rgba(255,159,67,.14) inset,0 2px 8px rgba(0,0,0,.35);text-shadow:0 0 6px rgba(255,159,67,.35)">ACCEPT</button>
+  <button onclick="transferTwrCtx()" title="Contacto Torre 118.1 - transferir a TWR" style="width:100%;margin-bottom:6px;padding:7px 8px;background:rgba(61,214,195,.10);color:#9feee3;border:1px solid rgba(61,214,195,.28);border-radius:7px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700;letter-spacing:1px;text-align:center">CTC TWR ? 118.1</button>
+  <button onclick="acceptDepCtx()" title="Aceptar despegue en el sector de control radar de aproximaci?n" style="width:100%;margin-bottom:8px;padding:7px 8px;background:rgba(255,159,67,.10);color:#ffbf7a;border:1px solid rgba(255,159,67,.32);border-radius:7px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700;letter-spacing:1px;text-align:center">ACCEPT DEP</button>
 
-  <div id="ctxHoldSection" style="display:block;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:6px;padding:6px">
-    <div style="font-size:8px;color:#8fa6b5;letter-spacing:.8px;margin-bottom:4px">PATR?N DE ESPERA</div>
-    <select id="ctxHoldSelect" style="width:100%;font-size:10px;font-weight:600;padding:6px;background:#0f161d;color:#eaf6fb;border:1px solid rgba(126,170,196,.28);border-radius:5px;font-family:'Share Tech Mono',monospace;outline:none">
+  <div id="ctxHoldSection" style="display:block;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:8px">
+    <div style="font-size:9px;color:#8fa6b5;letter-spacing:1px;margin-bottom:5px">PATR?N DE ESPERA</div>
+    <select id="ctxHoldSelect" style="width:100%;font-size:11px;font-weight:600;padding:7px 8px;background:#0f161d;color:#eaf6fb;border:1px solid rgba(126,170,196,.24);border-radius:6px;font-family:'Share Tech Mono',monospace;outline:none">
       <option value="">- SELECCIONE -</option>
     </select>
-    <div style="display:flex;gap:4px;margin-top:5px">
-      <button onclick="applyHoldCtx()" style="flex:1;padding:6px 3px;background:#2f6f8f;color:#f3fbff;border:1px solid #4a9abf;border-radius:5px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.4px">ASIGNAR</button>
-      <button onclick="leaveHoldCtx()" style="flex:1;padding:6px 3px;background:rgba(227,196,106,.14);color:#f0dda0;border:1px solid rgba(227,196,106,.42);border-radius:5px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.4px">LEAVE</button>
+    <div style="display:flex;gap:6px;margin-top:7px">
+      <button onclick="applyHoldCtx()" style="flex:1;padding:7px 4px;background:#2f6f8f;color:#f3fbff;border:1px solid #3f86a8;border-radius:6px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.5px">ASIGNAR</button>
+      <button onclick="leaveHoldCtx()" style="flex:1;padding:7px 4px;background:rgba(227,196,106,.10);color:#ecd98f;border:1px solid rgba(227,196,106,.30);border-radius:6px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.5px">LEAVE</button>
     </div>
   </div>
 
-  <div id="ctxDctSection" style="display:none;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:6px;padding:6px">
-    <div style="font-size:8px;color:#8fa6b5;letter-spacing:.8px;margin-bottom:4px">DIRECTO A FIJO</div>
-    <select id="ctxDctSelect" style="width:100%;font-size:10px;font-weight:600;padding:6px;background:#0f161d;color:#eaf6fb;border:1px solid rgba(126,170,196,.28);border-radius:5px;font-family:'Share Tech Mono',monospace;outline:none">
+  <div id="ctxDctSection" style="display:none;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:8px">
+    <div style="font-size:9px;color:#8fa6b5;letter-spacing:1px;margin-bottom:5px">DIRECTO A FIJO</div>
+    <select id="ctxDctSelect" style="width:100%;font-size:11px;font-weight:600;padding:7px 8px;background:#0f161d;color:#eaf6fb;border:1px solid rgba(126,170,196,.24);border-radius:6px;font-family:'Share Tech Mono',monospace;outline:none">
       <option value="">- SELECCIONE -</option>
     </select>
-    <button onclick="applyDctCtx()" style="width:100%;margin-top:5px;padding:6px 3px;background:#2f6f8f;color:#f3fbff;border:1px solid #4a9abf;border-radius:5px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.4px">EJECUTAR DCT</button>
+    <button onclick="applyDctCtx()" style="width:100%;margin-top:7px;padding:7px 4px;background:#2f6f8f;color:#f3fbff;border:1px solid #3f86a8;border-radius:6px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.5px">EJECUTAR DCT</button>
   </div>
 
-  <div id="ctxOpcSection" style="display:none;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:6px;padding:6px">
-    <div style="margin-bottom:4px;font-size:8px;color:#8fa6b5;letter-spacing:.8px">OPCODE ? M?X. 13</div>
-    <input id="ctxOpcInput" maxlength="13" placeholder="Ej: A001" onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopPropagation();validOpcCtx();}" style="width:100%;font-size:10px;padding:6px;background:#0f161d;color:#eaf6fb;border:1px solid rgba(126,170,196,.28);border-radius:5px;font-family:'Share Tech Mono',monospace;box-sizing:border-box;outline:none">
-    <div style="display:flex;gap:4px;margin-top:5px">
-      <button onclick="validOpcCtx()" style="flex:1;padding:6px 3px;background:#2f6f8f;color:#f3fbff;border:1px solid #4a9abf;border-radius:5px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:9px;font-weight:700">VALIDAR</button>
-      <button onclick="resetOpcCtx()" style="flex:1;padding:6px 3px;background:rgba(255,255,255,.05);color:#c7d6df;border:1px solid rgba(255,255,255,.14);border-radius:5px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:9px;font-weight:700">LIMPIAR</button>
+  <div id="ctxOpcSection" style="display:none;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:8px">
+    <div style="margin-bottom:5px;font-size:9px;color:#8fa6b5;letter-spacing:1px">OPCODE ? M?X. 13</div>
+    <input id="ctxOpcInput" maxlength="13" placeholder="Ej: A001" onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopPropagation();validOpcCtx();}" style="width:100%;font-size:11px;padding:7px 8px;background:#0f161d;color:#eaf6fb;border:1px solid rgba(126,170,196,.24);border-radius:6px;font-family:'Share Tech Mono',monospace;box-sizing:border-box;outline:none">
+    <div style="display:flex;gap:6px;margin-top:7px">
+      <button onclick="validOpcCtx()" style="flex:1;padding:7px 4px;background:#2f6f8f;color:#f3fbff;border:1px solid #3f86a8;border-radius:6px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700">VALIDAR</button>
+      <button onclick="resetOpcCtx()" style="flex:1;padding:7px 4px;background:rgba(255,255,255,.04);color:#c7d6df;border:1px solid rgba(255,255,255,.12);border-radius:6px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700">LIMPIAR</button>
     </div>
   </div>
 
-  <div id="ctxTxtSection" style="display:none;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:6px;padding:6px">
-    <div style="margin-bottom:4px;font-size:8px;color:#8fa6b5;letter-spacing:.8px">TXT ? M?X. 12</div>
-    <input id="ctxTxtInput" maxlength="12" placeholder="Ej: RENA" onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopPropagation();validTxtCtx();}" style="width:100%;font-size:10px;padding:6px;background:#0f161d;color:#eaf6fb;border:1px solid rgba(126,170,196,.28);border-radius:5px;font-family:'Share Tech Mono',monospace;box-sizing:border-box;outline:none">
-    <div style="display:flex;gap:4px;margin-top:5px">
-      <button onclick="validTxtCtx()" style="flex:1;padding:6px 3px;background:#2f6f8f;color:#f3fbff;border:1px solid #4a9abf;border-radius:5px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:9px;font-weight:700">VALIDAR</button>
-      <button onclick="resetTxtCtx()" style="flex:1;padding:6px 3px;background:rgba(255,255,255,.05);color:#c7d6df;border:1px solid rgba(255,255,255,.14);border-radius:5px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:9px;font-weight:700">LIMPIAR</button>
+  <div id="ctxTxtSection" style="display:none;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:8px">
+    <div style="margin-bottom:5px;font-size:9px;color:#8fa6b5;letter-spacing:1px">TXT ? M?X. 12</div>
+    <input id="ctxTxtInput" maxlength="12" placeholder="Ej: RENA" onkeydown="if(event.key==='Enter'){event.preventDefault();event.stopPropagation();validTxtCtx();}" style="width:100%;font-size:11px;padding:7px 8px;background:#0f161d;color:#eaf6fb;border:1px solid rgba(126,170,196,.24);border-radius:6px;font-family:'Share Tech Mono',monospace;box-sizing:border-box;outline:none">
+    <div style="display:flex;gap:6px;margin-top:7px">
+      <button onclick="validTxtCtx()" style="flex:1;padding:7px 4px;background:#2f6f8f;color:#f3fbff;border:1px solid #3f86a8;border-radius:6px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700">VALIDAR</button>
+      <button onclick="resetTxtCtx()" style="flex:1;padding:7px 4px;background:rgba(255,255,255,.04);color:#c7d6df;border:1px solid rgba(255,255,255,.12);border-radius:6px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700">LIMPIAR</button>
     </div>
   </div>
 </div>
@@ -7079,36 +7079,25 @@ function leaveHoldCtx(){
   a.vectored=false;a.dctWpt=null;
   closeHoldCtx();forceRedraw();
 }
-/** TRANSFER desde el men? contextual: entrega el tr?nsito a OTRA DEPENDENCIA.
- *  No es el hand-off espec?fico a Torre del panel lateral (transferTwr). */
+/** CTC TWR desde el menú contextual de la etiqueta — MISMA acción que el botón
+ *  «⇒ TRANSFERIR TWR» del panel de comandos (transferTwr(a)): selecciona la
+ *  aeronave del menú, la transfiere a Santiago Torre 118.1 (handedOff + readback
+ *  «contacto Torre») y cierra el popup. */
 function transferTwrCtx(){
   const a=_ctxAc();
   if(!a){closeHoldCtx();return;}
   selected=_ctxAcIdx;updateSB();
-  a.handedOff=true;
-  a.transferred=true;
-  a.lastCmd='TRANSFER';
-  sysLog(a.id+' TRANSFER a otra dependencia');
-  if(typeof vFbk!=='undefined'&&vFbk)vFbk.textContent='? '+a.id+' TRANSFER';
-  forceRedraw();
+  transferTwr(a);
   closeHoldCtx();
 }
-/** ACCEPT desde el men? contextual: acepta tr?nsito desde OTRA DEPENDENCIA.
- *  Al aceptar, la etiqueta deja de parpadear en naranjo y pasa al azul
- *  de los vuelos bajo control radar (limpia handoff/handedOff). */
 function acceptDepCtx(){
   const a=_ctxAc();if(!a){closeHoldCtx();return;}
   a.handoffPending=false;
-  a.handedOff=false;
-  a.transferred=false;
-  a.lastCmd='ACCEPT';
   selected=_ctxAcIdx;updateSB();
-  sysLog(a.id+' ACCEPT ? tr?nsito aceptado desde otra dependencia');
-  if(typeof vFbk!=='undefined'&&vFbk)vFbk.textContent='? '+a.id+' ACCEPT';
+  sysLog(a.id+' ✓ ACEPTADO en sector de control radar de aproximación');
   forceRedraw();
   closeHoldCtx();
 }
-
 // ── ROC/ROD — razón de ascenso/descenso MIN/MAX según la tabla BADA ──
 let _rocRodMode=null; // 'roc' | 'rod'
 /** Rangos MIN/MAX de la razón vertical según la performance Eurocontrol (BADA)
@@ -9348,12 +9337,9 @@ function drawLabel(a,lbx,lby,isSel,isILS,isConf,isMsaw,col){
 const _blinkOn=Math.floor(Date.now()/500)%2===0;
   const _pending=a.handoffPending===true;
   const _blink=_pending&&_blinkOn;
-  const _pendBright=_blink?'rgba(255,157,66,.98)':'rgba(255,120,20,.55)';
-  const _pendHex=_blink?'#ff9d42':'#b36a20';
-  const _pendSoft=_blink?'rgba(255,157,66,.95)':'rgba(255,120,20,.5)';
   // ── Background card ───────────────────────────────────
   ctx.fillStyle=isSel?'rgba(8,26,44,.99)':'#000';
-  ctx.strokeStyle=_pending?_pendBright:(isSel?'rgba(0,240,120,.9)':(a.transferred||a.handedOff)?'rgba(255,157,66,.85)':
+  ctx.strokeStyle=_blink?'rgba(255,157,66,.95)':(isSel?'rgba(0,240,120,.9)':(a.transferred||a.handedOff)?'rgba(255,157,66,.85)':
     isGs?'rgba(255,157,66,.75)':isILS?'rgba(0,255,136,.7)':'rgba(52,167,233,.7)');
   ctx.lineWidth=(isSel?1.8:1.2)*DPR;
   roundRect(ctx,bx,by,boxW,boxH,1.5*DPR);ctx.fill();ctx.shadowBlur=0;
@@ -9369,8 +9355,8 @@ const _blinkOn=Math.floor(Date.now()/500)%2===0;
   }
 
   // ── Header bar tint ────────────────────────────────────
-  ctx.fillStyle=_pending?(_blink?'rgba(255,160,70,.18)':'rgba(255,120,20,.07)'):(isSel?'rgba(0,240,120,.1)':(a.transferred||a.handedOff)?'rgba(255,160,70,.12)':
-    isGs?'rgba(255,160,70,.1)':isILS?'rgba(0,255,136,.08)':'rgba(52,167,233,.12)');
+  ctx.fillStyle=isSel?'rgba(0,240,120,.1)':(a.transferred||a.handedOff)?'rgba(255,160,70,.12)':
+    isGs?'rgba(255,160,70,.1)':isILS?'rgba(0,255,136,.08)':'rgba(52,167,233,.12)';
   roundRect(ctx,bx,by,boxW,BAR,1.5*DPR);
   ctx.fill();
 
@@ -9378,18 +9364,18 @@ const _blinkOn=Math.floor(Date.now()/500)%2===0;
   // Despegue pendiente de aceptaci?n: parpadea NARANJO (otro sector); ACCEPT -> azul.
     ctx.textBaseline='top';
   ctx.font=`bold ${F0}px Share Tech Mono,monospace`;
-  ctx.fillStyle=_pending?_pendHex:(isSel?'#00f08a':(isGs||a.transferred||a.handedOff)?'#ff9d42':isILS?'#00ff88':'#34a7e9');
+  ctx.fillStyle=_blink?'#ff9d42':(isSel?'#00f08a':(isGs||a.transferred||a.handedOff)?'#ff9d42':isILS?'#00ff88':'#34a7e9');
   ctx.textAlign='left';ctx.fillText(L0,bx+PAD,by+1.2*DPR);
   // SSR code on the right side of header
   ctx.font=`bold ${F1}px Share Tech Mono,monospace`;
-  ctx.fillStyle=_pending?_pendBright:(isSel?'rgba(0,240,120,.8)':(a.transferred||a.handedOff)?'rgba(255,157,66,.85)':'rgba(52,167,233,.8)');
+  ctx.fillStyle=_blink?'rgba(255,157,66,.95)':(isSel?'rgba(0,240,120,.8)':(a.transferred||a.handedOff)?'rgba(255,157,66,.85)':'rgba(52,167,233,.8)');
   ctx.textAlign='right';
   const ssrW=(a.cfl!==Math.round(a.alt/100)||Math.abs(a.tAlt-a.alt)>100)?'◈ '+L0r:L0r;
   ctx.fillText(ssrW,bx+boxW-PAD,by+1.5*DPR);
 
   // ── Row 1: FL ±± FL ────────────────────────────────────
   ctx.textAlign='left';
-  ctx.fillStyle=_pending?_pendBright:(isSel?'rgba(0,240,120,.95)':(a.transferred||a.handedOff)?'rgba(255,157,66,.95)':'rgba(52,167,233,.95)');
+  ctx.fillStyle=_blink?'rgba(255,157,66,.95)':(isSel?'rgba(0,240,120,.95)':(a.transferred||a.handedOff)?'rgba(255,157,66,.95)':'rgba(52,167,233,.95)');
   ctx.font=`bold ${F1}px Share Tech Mono,monospace`;
   ctx.fillText(L1,bx+PAD,by+BAR);
   // OPCODE: a la derecha del nivel autorizado con 3 espacios
@@ -9400,7 +9386,7 @@ const _blinkOn=Math.floor(Date.now()/500)%2===0;
   }
 
   // ── Row 2: GS + heading + acType/WTC ──────────────────
-  ctx.fillStyle=_pending?_pendHex:((isGs||a.transferred||a.handedOff)?'#ff9d42':isILS?'#00ff88':'#34a7e9');
+  ctx.fillStyle=_blink?'#ff9d42':((isGs||a.transferred||a.handedOff)?'#ff9d42':isILS?'#00ff88':'#34a7e9');
   ctx.font=`bold ${F1}px Share Tech Mono,monospace`;
   ctx.fillText(L2,bx+PAD,by+BAR+LH);
 
@@ -9409,7 +9395,7 @@ const _blinkOn=Math.floor(Date.now()/500)%2===0;
   ctx.font=`bold ${F1}px Share Tech Mono,monospace`;
   ctx.strokeStyle='rgba(0,0,0,.9)';ctx.lineWidth=2.6*DPR;
   ctx.strokeText(L3,bx+PAD,by+BAR+LH*2);
-  ctx.fillStyle=_pending?_pendHex:(isSel?'#b87333':(a.transferred||a.handedOff)?'#ff9d42':'#ffb347');
+  ctx.fillStyle=_blink?'#ff9d42':(isSel?'#b87333':(a.transferred||a.handedOff)?'#ff9d42':'#ffb347');
   ctx.fillText(L3,bx+PAD,by+BAR+LH*2);
   // ── Row 4: SID de salida — QUINTA LÍNEA, amarillo dorado ──
   let row4=0;
@@ -15436,14 +15422,14 @@ function closeNvd(){
     fetch('/api/session',{cache:'no-store',credentials:'same-origin'})
       .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
       .then(function(j){
-        if(j&&j.authenticated){hideLogin();console.log('[LOGIN] sesión ya autenticada');}
+        if(j&&j.authenticated){hideLogin();showDevModal();console.log('[LOGIN] sesi?n ya autenticada');}{hideLogin();console.log('[LOGIN] sesión ya autenticada');}
         else{staticMode=false;btn.disabled=false;showLogin();focusUser();}
       })
       .catch(function(){
         // Sin backend (GitHub Pages): se usa la CLAVE LOCAL embebida.
         staticMode=true;
         btn.disabled=false;
-        if(staticUnlocked()){hideLogin();return;}
+        if(staticUnlocked()){hideLogin();showDevModal();return;}
         showLogin();focusUser();
         console.warn('[LOGIN] Sin backend: modo clave local');
       });
@@ -15462,6 +15448,7 @@ function closeNvd(){
           try{sessionStorage.setItem(UNLOCK_KEY,'1');}catch(e){}
           setMsg('');
           hideLogin();
+          showDevModal();
           console.log('[LOGIN] acceso autorizado (clave local)');
         }else{
           btn.disabled=false;
@@ -15486,6 +15473,7 @@ function closeNvd(){
         if(res.ok&&res.body&&res.body.ok){
           setMsg('');
           document.getElementById('loginModal').style.display='none';
+          showDevModal();
           console.log('[LOGIN] acceso autorizado');
           return;
         }
@@ -15504,5 +15492,19 @@ function closeNvd(){
 
 
 
+
+<script>
+// Force device menu to appear after login (fallback, in case the automatic path did not run)
+setTimeout(function(){
+  var loginModal = document.getElementById('loginModal');
+  var devModal = document.getElementById('devModal');
+  if(loginModal && loginModal.style.display !== 'none'){
+    loginModal.style.display = 'none';
+  }
+  if(devModal){
+    devModal.style.display = 'flex';
+  }
+}, 300);
+</script>
 
 <div id="latlonHud" style="display: none;"><div class="ll1"></div></div><div id="latlonCross" style="display: none;"><i></i><b></b></div></body></html>

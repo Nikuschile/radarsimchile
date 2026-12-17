@@ -1,3 +1,4 @@
+﻿
 "use strict";
 // ════════════════════════════════════════════════════
 //  DEVICE PROFILES
@@ -5,14 +6,11 @@
 const PROFILES={
   phone :{w:240,rose:136},
   tablet:{w:268,rose:160},
-  tab11 :{w:300,rose:176},
   pc    :{w:300,rose:180},
   live  :{w:300,rose:180},
-  real  :{w:300,rose:180},
 };
 let curDevice='tablet';
 let liveMode=false; // true = entered via LIVE card (no simulated traffic)
-let realMode=false; // true = ejercicio REAL: captura Mode S única, luego simulación
 
 /** Activa/desactiva la capa TMA desde el menú de inicio (antes de elegir sector). */
 function toggleDevTMA(which){
@@ -24,43 +22,20 @@ function toggleDevTMA(which){
   if(btn){btn.classList.toggle('on',showTMA);btn.classList.toggle('off',!showTMA);}
   sysLog('TMA SCIE: '+(showTMA?'capa activada':'capa oculta'));
 }
-/** Riel lateral: en tablet deja más radar; en teléfono arranca plegado. */
-function setLeftRail(collapsed,announce){
-  const app=document.getElementById('app');if(!app)return;
-  app.classList.toggle('rail-collapsed',!!collapsed);
-  const b=document.getElementById('railBtn');
-  if(b){b.classList.toggle('on',!collapsed);b.setAttribute('aria-pressed',String(!collapsed));}
-  if(announce){try{sysLog(collapsed?'PANEL · capas ocultas · radar a pantalla completa':'PANEL · capas visibles');}catch(e){}}
-  try{resize();forceRedraw();}catch(e){}
-  setTimeout(function(){try{resize();forceRedraw();}catch(e){}},340);
-}
-function toggleLeftRail(){
-  const app=document.getElementById('app');if(!app)return;
-  setLeftRail(!app.classList.contains('rail-collapsed'),true);
-}
 function selectDevice(d){
   curDevice=d;
   liveMode=(d==='live');
-  realMode=(d==='real');
-  const loadAdsbBtn=document.getElementById('loadAdsbBtn');if(loadAdsbBtn)loadAdsbBtn.style.display=realMode?'inline-block':'none';
   document.getElementById('devModal').style.display='none';
   document.getElementById('app').style.display='block';
-  setLeftRail(Math.min(window.innerWidth,window.innerHeight)<700,false);
   const p=PROFILES[d]||PROFILES.pc;
   document.getElementById('sidebar').style.width=p.w+'px';
-  const lbl={phone:'CELULAR',tablet:'SECTOR G',tab11:'TABLET 11-12',pc:'SECTOR E',live:'LIVE ADS-B',real:'REAL · MODE S'};
+  const lbl={phone:'CELULAR',tablet:'SECTOR G',pc:'SECTOR E',live:'LIVE ADS-B'};
   // Tablet/PC: alcance fijo 40 NM centrado en SCEL (ARP en 0,0)
-  if(d==='tablet'||d==='tab11'||d==='pc'){currentScale=SCALE_NM;panX=0;panY=0;updateRangeLabel();}
+  if(d==='tablet'||d==='pc'){currentScale=SCALE_NM;panX=0;panY=0;updateRangeLabel();}
   // Fullscreen automático al seleccionar dispositivo (elimina marcos en Google Sites)
   const el=document.documentElement;
   if(!document.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});
   resize();
-  // TABLET 11-12": zoom/tacto propios; el resto de dispositivos vuelve a la base.
-  if(d==='tab11'){applyTablet11();}
-  else{resetUiProfile();_touchBoost=(d==='tablet')?1.35:1;}
-  // Autocomprobación táctil: en tablet, si no hay calibración o está vieja,
-  // se abre sola la calibración de 2 puntos (se puede omitir).
-  if(d==='tablet'||d==='tab11')_autoTouchCal();
   if(liveMode){
     // LIVE mode: no simulated traffic, auto-enable LIVE ADS-B
     aircraft=[];selected=-1;pendingHdg=null;deselect();
@@ -73,69 +48,21 @@ function selectDevice(d){
     setTimeout(()=>{
       if(!liveEnabled)toggleLive();
     },800);
-  }else if(realMode){
-    // REAL: una sola captura Mode S; después vuelan por STAR / instrucciones ATC.
-    aircraft=[];selected=-1;pendingHdg=null;deselect();
-    document.getElementById('tb-count').textContent='0';
-    document.getElementById('scenario').style.display='none';
-    document.getElementById('autoDepRow').style.display='none';
-    if(liveEnabled)toggleLive();
-    sysLog('SCEL · REAL · captura única MODE S en curso…');
-    startRealExercise();
   }else{
     document.getElementById('scenario').style.display='';
     // Tablet y PC arrancan con las SALIDAS SCEL disponibles (17R/17L/35)
-    if(d==='tablet'||d==='tab11'||d==='pc'){
+    if(d==='tablet'||d==='pc'){
       const sel=document.getElementById('scenario');
       if(sel)sel.value='deps';
     }
     loadScenario();
-    spawnInitialFlights();
   }
   populateHoldSelect(); populateSpdSelect(); drawHdgDial();
   if(!liveMode) sysLog('SCEL · '+lbl[d]+' · Simbología AIP Chile DGAC · Di comandos en inglés o usa panel');
 }
-/** ── TABLET 11-12" ──────────────────────────────────────────
- *  Misma aplicacion, mismo codigo: la version tablet NO es un archivo aparte,
- *  por lo que hereda automaticamente cada mejora de la version normal. Solo
- *  ajusta zoom de pantalla y objetivos tactiles para 11-12 pulgadas.        */
-let _tab11Active=false,_tab11FitMin=0;
-/** Alcance (NM de radio) que deja 14 px CSS por NM en el lado corto de la
- *  pantalla: separacion suficiente entre etiquetas para tocar aviones. */
-function tablet11Range(){
-  const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
-  const minDim=Math.min(vw,vh)||800;
-  const r=minDim*0.5/14;
-  return Math.max(22,Math.min(40,Math.round(r)));
-}
-/** Aplica el perfil tablet 11-12": etiquetas/botones mas grandes, sector GOLF
- *  visible y zoom ajustado al tamano real de la pantalla. */
-function applyTablet11(){
-  _tab11Active=true;
-  _touchBoost=1.35;                        // radio de toque de los blips
-  labelScale=1.25;                         // etiquetas 125% (mas legibles/tocables)
-  btnScale=1.45;                           // botones 145% (dedo, no mouse)
-  document.documentElement.style.setProperty('--btn-scale',btnScale);
-  // Configuracion tipo SECTOR GOLF (aproximacion): mostrar el limite GOLF.
-  if('GOLF' in sectoresOn&&!sectoresOn.GOLF){sectoresOn.GOLF=true;try{_sectRender();}catch(_){}}
-  currentScale=tablet11Range();panX=0;panY=0;
-  _tab11FitMin=Math.min(document.documentElement.clientWidth,document.documentElement.clientHeight);
-  updateRangeLabel();
-  sysLog('TABLET 11-12": zoom '+Math.round(currentScale)+'NM · etiquetas 125% · botones 145% · táctil ampliado');
-  forceRedraw();
-}
-/** Devuelve la base de UI si se cambia a otro dispositivo sin recargar. */
-function resetUiProfile(){
-  if(!_tab11Active)return;
-  _tab11Active=false;_touchBoost=1;labelScale=1;btnScale=1.15;
-  document.documentElement.style.setProperty('--btn-scale',btnScale);
-  forceRedraw();
-}
 function showDevModal(){
   // Stop LIVE if active when returning to device picker
   if(liveEnabled)toggleLive();
-  realMode=false;
-  const loadAdsbBtn=document.getElementById('loadAdsbBtn');if(loadAdsbBtn)loadAdsbBtn.style.display='none';
   document.getElementById('devModal').style.display='flex';
   document.getElementById('app').style.display='none';
 }
@@ -741,192 +668,6 @@ const APT_ELEV=1555, ILS_GS_ANGLE=3;
 const MAG_VAR=0.9; // Variación magnética (AIP Chile SCEL ADC: 0.9°E 2023)
 const SCEL_LAT=-33.3942, SCEL_LNG=-70.7856; // ARP coord (S°, W°)
 
-// ── AERÓDROMOS PRINCIPALES DE LA RED AIP CHILE ──────────────────────
-// ARP en DMS (cartilla entregada) → decimal → proyección local del radar.
-// SCEL NO se incluye: su símbolo de aeropuerto taparía la presentación radar.
-const AD_PRINCIPALES = [
-  ['SCES',26,18,41,69,45,55],
-  ['SCAR',18,20,55,70,20,19],
-  ['SCDA',20,32,7,70,10,53],
-  ['SCCF',22,30,0,68,54,11],
-  ['SCFA',23,26,40,70,26,42],
-  ['SCAT',27,15,42,70,46,45],
-  ['SCSE',29,54,59,71,11,58],
-  ['SCTB',33,27,25,70,32,50],
-  ['SCPD',33,7,3,70,41,2],
-  ['SCLC',33,22,51,70,34,56],
-  ['SCRG',34,10,30,70,46,32],
-  ['SCIC',34,58,0,71,12,59],
-  ['SCIE',36,46,17,73,3,45],
-  ['SCQP',38,55,33,72,39,5],
-  ['SCTE',41,26,20,73,5,38],
-  ['SCPQ',42,20,25,73,42,57],
-  ['SCCY',45,35,37,72,6,19],
-  ['SCBA',45,54,51,71,41,24],
-  ['SCCI',53,0,13,70,51,13]
-].map(function(r){
-  const lat=-(r[1]+r[2]/60+r[3]/3600), lon=-(r[4]+r[5]/60+r[6]/3600);
-  return {id:r[0],lat:lat,lon:lon,
-    x:(lon-SCEL_LNG)*60*Math.cos(SCEL_LAT*Math.PI/180),
-    y:(lat-SCEL_LAT)*60};
-});
-
-// ─────────────────────────────────────────────────────────────
-//  LAT/LONG — coordenada exacta bajo el cursor
-//  Usa la MISMA inversa del motor (screenToNM) y las MISMAS
-//  constantes (SCEL_LAT/SCEL_LNG) con que se dibuja el radar, de
-//  modo que el valor mostrado coincide siempre con el punto real.
-// ─────────────────────────────────────────────────────────────
-let showLatLon = false;
-try { showLatLon = localStorage.getItem('scel_latlon') === '1'; } catch(e){}
-
-const _LATLON_CSS = [
-'#latlonHud{position:fixed;z-index:2147483647;display:none;pointer-events:none;',
-' background:rgba(0,8,14,.94);border:1px solid rgba(0,230,255,.85);border-radius:4px;',
-' padding:4px 8px;color:#00e6ff;font:11px/1.5 "Share Tech Mono",Consolas,monospace;',
-' letter-spacing:.6px;white-space:nowrap;text-shadow:0 0 5px rgba(0,230,255,.45);',
-' box-shadow:0 0 10px rgba(0,230,255,.18)}',
-'#latlonHud .ll1{font-size:12px;color:#7ff3ff}',
-'#latlonHud .ll2{font-size:9px;color:#3fb6cc;letter-spacing:.3px}',
-'#latlonCross{position:fixed;z-index:2147483646;width:17px;height:17px;pointer-events:none;',
-' transform:translate(-50%,-50%);display:none;filter:drop-shadow(0 0 3px rgba(0,230,255,.95))}',
-'#latlonCross i,#latlonCross b{position:absolute;background:#00e6ff}',
-'#latlonCross i{left:0;top:8px;width:17px;height:1px}',
-'#latlonCross b{top:0;left:8px;width:1px;height:17px}'
-].join('');
-
-function _latLonUI(){
-  if(!document.getElementById('latlonStyle')){
-    const st=document.createElement('style');
-    st.id='latlonStyle';
-    st.textContent=_LATLON_CSS;
-    document.head.appendChild(st);
-  }
-  let h=document.getElementById('latlonHud');
-  if(!h){
-    h=document.createElement('div');
-    h.id='latlonHud';
-    h.innerHTML='<div class="ll1"></div>';
-    document.body.appendChild(h);
-  }
-  let x=document.getElementById('latlonCross');
-  if(!x){
-    x=document.createElement('div');
-    x.id='latlonCross';
-    x.innerHTML='<i></i><b></b>';
-    document.body.appendChild(x);
-  }
-  return {h:h,x:x};
-}
-
-// valor absoluto -> grados/minutos/segundos con acarreo correcto
-function _dmsParts(v){
-  let a=Math.abs(v);
-  let d=Math.floor(a);
-  let mf=(a-d)*60;
-  let m=Math.floor(mf);
-  let s=Math.round((mf-m)*60);
-  if(s===60){s=0;m++;}
-  if(m===60){m=0;d++;}
-  return {d:d,m:m,s:s};
-}
-
-// DDMMSS compacto (sin separadores)
-function _fmtDMS(v,isLat){
-  const p=_dmsParts(v);
-  const h=v<0?(isLat?'S':'W'):(isLat?'N':'E');
-  return String(p.d).padStart(2,'0')+String(p.m).padStart(2,'0')+String(p.s).padStart(2,'0')+h;
-}
-
-// 33°23'39"S — con separadores, sin ambigüedad de lectura
-function _fmtDMSPretty(v,isLat){
-  const p=_dmsParts(v);
-  const h=v<0?(isLat?'S':'W'):(isLat?'N':'E');
-  return p.d+'°'+String(p.m).padStart(2,'0')+"'"+String(p.s).padStart(2,'0')+'"'+h;
-}
-
-function _mouseToGeo(e){
-  const c=document.getElementById('rc');
-  if(!c)return null;
-  const r=c.getBoundingClientRect();
-  if(!r.width||!r.height)return null;
-  // Escala real backing-store / CSS: correcto aun con zoom de navegador o CSS escalado
-  const bx=(e.clientX-r.left)*(c.width /r.width);
-  const by=(e.clientY-r.top )*(c.height/r.height);
-  const nm=screenToNM(bx,by);                 // inversa oficial del motor
-  if(!isFinite(nm.x)||!isFinite(nm.y))return null;
-  const lat=SCEL_LAT+nm.y/60;
-  const lon=SCEL_LNG+nm.x/(60*Math.cos(SCEL_LAT*Math.PI/180));
-  if(!isFinite(lat)||!isFinite(lon))return null;
-  return {lat:lat,lon:lon};
-}
-
-function _latLonDraw(e){
-  const ui=_latLonUI();
-  const c=document.getElementById('rc');
-  if(!c){ui.h.style.display='none';ui.x.style.display='none';return;}
-  const r=c.getBoundingClientRect();
-  const inside=(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom);
-  const ll=inside?_mouseToGeo(e):null;
-  if(!ll){ui.h.style.display='none';ui.x.style.display='none';return;}
-
-  // mira exacta en el punto medido
-  ui.x.style.display='block';
-  ui.x.style.left=e.clientX+'px';
-  ui.x.style.top =e.clientY+'px';
-
-  const l1=ui.h.querySelector('.ll1');
-  if(l1)l1.textContent=_fmtDMSPretty(ll.lat,true)+'  '+_fmtDMSPretty(ll.lon,false);
-  ui.h.style.display='block';
-
-  // etiqueta arriba-derecha, sin tapar el punto ni sugerir otra posición
-  const hw=ui.h.offsetWidth, hh=ui.h.offsetHeight;
-  let px=e.clientX+14, py=e.clientY-14-hh;
-  if(px+hw>window.innerWidth-6)px=e.clientX-14-hw;
-  if(px<6)px=e.clientX+14;
-  if(py<6)py=e.clientY+14;
-  ui.h.style.left=px+'px';
-  ui.h.style.top =py+'px';
-}
-
-function toggleLatLon(){
-  showLatLon=!showLatLon;
-  const ui=_latLonUI();
-  const b=document.getElementById('latlonBtn');
-  if(b){b.classList.toggle('on',showLatLon);b.classList.toggle('off',!showLatLon);}
-  if(!showLatLon){ui.h.style.display='none';ui.x.style.display='none';}
-  try{localStorage.setItem('scel_latlon',showLatLon?'1':'0');}catch(e){}
-}
-
-document.addEventListener('mousemove',function(e){
-  if(!showLatLon)return;
-  _latLonDraw(e);
-},true);
-
-document.addEventListener('touchstart',function(e){
-  if(!showLatLon||!e.touches||!e.touches.length)return;
-  _latLonDraw(e.touches[0]);
-},{passive:true});
-
-document.addEventListener('touchmove',function(e){
-  if(!showLatLon||!e.touches||!e.touches.length)return;
-  _latLonDraw(e.touches[0]);
-},{passive:true});
-
-document.addEventListener('mouseleave',function(){
-  if(!showLatLon)return;
-  const ui=_latLonUI();
-  ui.h.style.display='none';
-  ui.x.style.display='none';
-});
-
-document.addEventListener('DOMContentLoaded',function(){
-  const ui=_latLonUI();
-  const b=document.getElementById('latlonBtn');
-  if(b){b.classList.toggle('on',showLatLon);b.classList.toggle('off',!showLatLon);}
-  if(!showLatLon){ui.h.style.display='none';ui.x.style.display='none';}
-});
-
 // ════════════════════════════════════════════════════
 //  SÍMBOLOS AIP CHILE — NAVAIDs (AIP Chile GEN 2)
 //  Coordenadas en NM desde referencia aeropuerto SCEL
@@ -979,21 +720,7 @@ const NAVAIDS = {
 };
 // Unión publicada de llegada: EROLO2D termina en VOVPO y únicamente enlaza
 // con la aproximación RT17R (IAC 20 RNP T RWY 17R).
-// EROLO2D es SOLO pista 17R: NO existe variante EROLO2D para 17L.
-const STAR_APPROACH_LINKS={'EROLO2D_17R':'RT17R'};
-/** Enlace STAR->aproximacion por nombre base (EROLO2D -> RT17R). Tolerante al
- *  sufijo de pista y a la clave heredada _17L del editor offline. */
-function starApproachLink(starKey){
-  const u=String(starKey||'').toUpperCase().replace(/\s+/g,'');
-  if(!u)return null;
-  const bases=[u,u.replace(/_(?:17L|17R|35L|35R)$/,'')];
-  for(const b of bases){
-    if(STAR_APPROACH_LINKS[b])return STAR_APPROACH_LINKS[b];
-    if(STAR_APPROACH_LINKS[b+'_17R'])return STAR_APPROACH_LINKS[b+'_17R'];
-    if(STAR_APPROACH_LINKS[b+'_17L'])return STAR_APPROACH_LINKS[b+'_17L'];
-  }
-  return null;
-}
+const STAR_APPROACH_LINKS={'EROLO2D_17L':'RT17R','SUKSA2A':'RZ17R'};
 
 // ════════════════════════════════════════════════════
 //  WAYPOINTS — SCEL AIP Chile AMDT 102 · 14 MAY 2026
@@ -1295,14 +1022,13 @@ const HOLD_PATTERNS = {
     name: 'KADAK'
   },
   VTN: {
-    // VENTANAS (VOR VTN) — patrón publicado AIP Chile
     fix: {x:NAVAIDS.VOR_VTN.x, y:NAVAIDS.VOR_VTN.y},
-    inbound: 107,     // tramo de acercamiento 107° (publicado)
-    turn: 'left',     // virajes a la IZQUIERDA (publicado)
-    leg: 7,           // tramo de alejamiento 287° por 7 NM (publicado)
-    alt: 11000,       // nivel mínimo de espera FL110 (publicado)
-    spd: 230,         // CAT C/D entre FL100 y FL140 (ICAO)
-    name: 'VENTANAS'
+    inbound: 175,
+    turn: 'right',
+    leg: 4,           // 1 min a 210 kt → 4 NM
+    alt: 9500,
+    spd: 210,
+    name: 'VTN'
   },
   TEGEB: {
     fix: WPT.TEGEB,
@@ -1370,14 +1096,14 @@ const SECTOR_MIN = {
     name: 'OUTER_BOUNDARY',
     alt: 'FL100-FL070',
     fill: 'rgba(0,180,90,.02)',
-    stroke: 'rgba(255,122,26,0.95)',
+    stroke: 'rgba(0,200,100,.35)',
     vertices: [
       {x: -2.656, y: 25.285},
       {x: 5.387, y: 25.069},
       {x: 7.864, y: 13.635},
       {x: 7.433, y: 2.435},
-      {x: 10.675, y: -6.848},
-      {x: 8.546, y: -30.115},
+      {x: 10.536, y: -6.731},
+      {x: 8.421, y: -29.981},
       {x: 1.589, y: -27.831},
       {x: -5.466, y: -27.531},
       {x: -6.023, y: -25.615},
@@ -1710,112 +1436,6 @@ const SECTOR_MIN = {
       {x: 21.765, y: 3.319},
     ]
   },
-  TANGO1: {
-    name: 'TANGO1',
-    alt: 'FL90',
-    fill: 'rgba(0,120,60,.03)',
-    stroke: 'rgba(0,170,80,.5)',
-    vertices: [
-      {x: 1.589, y: -27.831},
-      {x: 9.423, y: -30.548},
-      {x: 3.94, y: -58.631},
-      {x: -4.673, y: -58.615},
-      {x: 1.589, y: -27.831},
-    ]
-  },
-  TANGO2: {
-    name: 'TANGO2',
-    alt: 'FL100',
-    fill: 'rgba(0,120,60,.03)',
-    stroke: 'rgba(0,170,80,.5)',
-    vertices: [
-      {x: -4.673, y: -58.615},
-      {x: 3.94, y: -58.631},
-      {x: 0.127, y: -77.331},
-      {x: 0.002, y: -81.665},
-      {x: -9.474, y: -81.098},
-      {x: -4.673, y: -58.615},
-    ]
-  },
-  MAIPO: {
-    name: 'MAIPO',
-    alt: "8000'",
-    fill: 'rgba(0,120,60,.03)',
-    stroke: 'rgba(0,170,80,.5)',
-    vertices: [
-      {x: 10.675, y: -6.848},
-      {x: 8.546, y: -30.115},
-      {x: 1.589, y: -27.831},
-      {x: 4.232, y: -24.031},
-      {x: 4.121, y: -18.448},
-      {x: 6.932, y: -17.031},
-      {x: 10.675, y: -6.848},
-    ]
-  },
-  ALBAL1: {
-    name: 'ALBAL1',
-    alt: 'FL160',
-    fill: 'rgba(0,120,60,.03)',
-    stroke: 'rgba(0,170,80,.5)',
-    vertices: [
-      {x: 17.062, y: -32.581},
-      {x: 25.926, y: -35.198},
-      {x: 25.954, y: -58.565},
-      {x: 14.196, y: -58.615},
-    ]
-  },
-  ALBAL2: {
-    name: 'ALBAL2',
-    alt: 'FL190',
-    fill: 'rgba(0,120,60,.03)',
-    stroke: 'rgba(0,170,80,.5)',
-    vertices: [
-      {x: 25.926, y: -35.198},
-      {x: 25.954, y: -58.565},
-      {x: 30.935, y: -58.515},
-      {x: 30.963, y: -36.615},
-    ]
-  },
-  ALBAL3: {
-    name: 'ALBAL3',
-    alt: 'FL200',
-    fill: 'rgba(0,120,60,.03)',
-    stroke: 'rgba(0,170,80,.5)',
-    vertices: [
-      {x: 47.202, y: -40.515},
-      {x: 30.963, y: -36.615},
-      {x: 30.935, y: -58.515},
-      {x: 37.935, y: -58.581},
-    ]
-  },
-  COBRE1: {
-    name: 'COBRE1',
-    alt: 'FL165',
-    fill: 'rgba(0,120,60,.03)',
-    stroke: 'rgba(0,170,80,.5)',
-    vertices: [
-      {x: 6.709, y: -81.298},
-      {x: 6.668, y: -70.431},
-      {x: 14.196, y: -58.615},
-      {x: 25.954, y: -58.565},
-      {x: 14.168, y: -78.381},
-      {x: 14.571, y: -80.365},
-    ]
-  },
-  COBRE2: {
-    name: 'COBRE2',
-    alt: 'FL190',
-    fill: 'rgba(0,120,60,.03)',
-    stroke: 'rgba(0,170,80,.5)',
-    vertices: [
-      {x: 37.935, y: -58.581},
-      {x: 30.935, y: -58.515},
-      {x: 25.954, y: -58.565},
-      {x: 14.168, y: -78.381},
-      {x: 14.571, y: -80.365},
-      {x: 27.805, y: -76.631},
-    ]
-  },
 };
 
 // ── MÍNIMOS DE SECTOR — cartilla MRVAC SCEL ─────────────────────────────
@@ -1826,17 +1446,18 @@ const SECTOR_MIN = {
 // geometría: al añadir un sector nuevo a SECTOR_MIN (o en el editor OFFLINE
 // sin alt) el campo `alt` se rellena automáticamente desde aquí.
 const MRVAC_SECTOR_MINS = {
-  // ── Ya tienen geometría en SECTOR_MIN (26) ──
+  // ── Ya tienen geometría en SECTOR_MIN (21) ──
   CHAPE:'7000\'', UKL1:'FL110', UKL2:'FL150', UKL3:'FL180', UKL4:'FL210',
   ANDES1:'FL100', ANDES2:'FL120', ANDES3:'FL140', PAPUDO:'FL60',
   PIL1:'5500\'', PIL2:'6000\'', PIL3:'FL55', MONTE:'5500\'',
   ANGOD1:'FL100', ANGOD2:'FL120',
   PLOMO1:'8500\'', PLOMO2:'FL160', PLOMO3:'FL210',
-  NEBEG1:'FL160', NEBEG2:'FL230', PIRQUE:'FL180', ALBAL1:'FL160', ALBAL2:'FL190', ALBAL3:'FL200', COBRE1:'FL165', COBRE2:'FL190',
-  // ── Pendientes de coordenadas (10): se aplican cuando ingresen en SECTOR_MIN ──
+  NEBEG1:'FL160', NEBEG2:'FL230', PIRQUE:'FL180',
+  // ── Pendientes de coordenadas (15): se aplican cuando ingresen en SECTOR_MIN ──
   ACONCAGUA:'FL190', QUINTAY1:'2000\'', QUINTAY2:'4500\'', CASABLANCA:'8500\'',
   TBN:'8000\'', PELDEHUE:'7000\'', PAINE:'FL130', MAIPO:'8000\'',
   TANGO1:'FL90', TANGO2:'FL100',
+  ALBAL1:'FL160', ALBAL2:'FL190', ALBAL3:'FL200', COBRE1:'FL165', COBRE2:'FL190',
   // ── Valores SIN nombre en la cartilla (cajas/círculos solo con altitud) ──
   //    "5000'" caja al sur de CHAPE · "5200'" caja sobre el fix AMB ·
   //    "4000'" círculo junto a AMB · FL260 ×2 y FL250 = círculos de espacio superior.
@@ -1845,40 +1466,8 @@ const MRVAC_SECTOR_MINS = {
 // Aplicar la cartilla a los sectores ya cargados (los valores de la carta
 // son la referencia para el campo `alt` de cada sector).
 Object.keys(SECTOR_MIN).forEach(function(k){
-  if(MRVAC_SECTOR_MINS[k]&&!SECTOR_MIN[k].altEdited) SECTOR_MIN[k].alt=MRVAC_SECTOR_MINS[k];
+  if(MRVAC_SECTOR_MINS[k]) SECTOR_MIN[k].alt=MRVAC_SECTOR_MINS[k];
 });
-
-// ── MSAW — mínimo de sector aplicable en una posición ──────────────
-// Convierte la cota MRVAC a pies. Los rangos (GND-FL050/FL075,
-// FL100-FL070) quedan SIN valor numérico hasta definir su MRVAC.
-function _msawFt(v){
-  if(v==null)return null;
-  const t=String(v).trim();
-  let m=t.match(/^FL\s*(\d{2,3})$/i);
-  if(m)return parseInt(m[1],10)*100;
-  m=t.match(/^(\d+(?:\.\d+)?)\s*['’]?$/);
-  if(m)return Math.round(parseFloat(m[1]));
-  return null;
-}
-function _msawInPoly(x,y,vs){
-  if(!vs||vs.length<3)return false;
-  let inside=false;
-  for(let i=0,j=vs.length-1;i<vs.length;j=i++){
-    const xi=vs[i].x,yi=vs[i].y,xj=vs[j].x,yj=vs[j].y;
-    if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))inside=!inside;
-  }
-  return inside;
-}
-function _msawMinAt(x,y){
-  let min=null;
-  Object.values(SECTOR_MIN).forEach(function(z){
-    const ft=_msawFt(z.alt||MRVAC_SECTOR_MINS[z.name]);
-    if(ft==null||!_msawInPoly(x,y,z.vertices))return;
-    if(min==null||ft>min)min=ft;
-  });
-  return min;
-}
-
 
 // ════════════════════════════════════════════════════
 //  SECTORES DE CONTROL — dibujados por el controlador
@@ -1966,7 +1555,7 @@ const AWY={},RWY={},STAR_ENTRY_ALT={};
   }
   function _apply(_d){
     if(Array.isArray(_d.mrvac)){
-      _replace(SECTOR_MIN,_d.mrvac,function(z){return{key:z.name,val:{name:z.name,alt:z.altEdited?z.alt:(z.alt||MRVAC_SECTOR_MINS[z.name]||''),altEdited:!!z.altEdited,fill:z.fill||'rgba(0,180,90,.02)',stroke:z.stroke||'rgba(0,200,100,.35)',vertices:(z.vertices||[]).map(function(v){return{x:v[0],y:v[1]};})}};});
+      _replace(SECTOR_MIN,_d.mrvac,function(z){return{key:z.name,val:{name:z.name,alt:z.alt||MRVAC_SECTOR_MINS[z.name]||'',fill:z.fill||'rgba(0,180,90,.02)',stroke:z.stroke||'rgba(0,200,100,.35)',vertices:(z.vertices||[]).map(function(v){return{x:v[0],y:v[1]};})}};});
     }
     if(Array.isArray(_d.zonas)){
       _replace(RESTRICTED,_d.zonas,function(z){return{key:z.name,val:{name:z.name,label:z.label||'',altLimit:z.altLimit||'',fill:z.fill||'rgba(180,100,40,.045)',stroke:z.stroke||'rgba(200,120,50,.6)',vertices:(z.vertices||[]).map(function(v){return{x:v[0],y:v[1]};})}};});
@@ -2007,8 +1596,6 @@ const AWY={},RWY={},STAR_ENTRY_ALT={};
       });
       Object.keys(STAR_ENTRY_ALT).forEach(function(k){delete STAR_ENTRY_ALT[k];});
       _d.star.forEach(function(s){if(s.entry)STAR_ENTRY_ALT[s.id]=s.entry;});
-      // EROLO2D solo existe para 17R (via RT17R): normalizar la clave heredada _17L.
-      if(STARS['EROLO2D_17L']){STARS['EROLO2D_17R']=STARS['EROLO2D_17L'];delete STARS['EROLO2D_17L'];}
     }
     console.log('[offline] datos_offline.json aplicado · mrvac='+(_d.mrvac?_d.mrvac.length:0)+' zonas='+(_d.zonas?_d.zonas.length:0)+' fixes='+(_d.fixes?_d.fixes.length:0)+' awy='+(_d.awy?_d.awy.length:0)+' rwy='+(_d.rwy?_d.rwy.length:0)+' star='+(_d.star?_d.star.length:0)+' sectores='+(_d.sectores?_d.sectores.length:0));
   }
@@ -2599,10 +2186,9 @@ const STARS={
   // ── KODVO 6: KODVO→VISEK→PEFOR/UKARA→AMB/PDH ──
   'KODVO6_17L':[WPT.KODVO,WPT.VISEK,WPT.PEFOR,WPT.PUMAR],
 
-  // ── EROLO 2D (SOLO RWY 17R): EROLO→KADAK→MAPOC→VOVPO≥10000 ──
+  // ── EROLO 2D: EROLO→KADAK→MAPOC→VOVPO≥10000 ──
   // Esta STAR termina exclusivamente en VOVPO; desde allí se continúa por RT17R.
-  // No existe EROLO2D para 17L.
-  'EROLO2D_17R':[WPT.EROLO,WPT.KADAK,WPT.MAPOC,_w('VOVPO',10000)],
+  'EROLO2D_17L':[WPT.EROLO,WPT.KADAK,WPT.MAPOC,_w('VOVPO',10000)],
 
   // ── SIMOK 6D: SIMOK→DABIT→UGOLA→EL382→TEPOK→EL273→ANKES ──
   'SIMOK6D_17L':[WPT.SIMOK,WPT.DABIT,WPT.UGOLA,WPT.EL382,WPT.TEPOK,WPT.EL273,WPT.ANKES],
@@ -2994,7 +2580,7 @@ function starSpawnAlt(starKey,xmlAlt){
   const u=String(starKey||'').toUpperCase();
   if(STAR_ENTRY_ALT[u])return Math.max(STAR_ENTRY_ALT[u],base);
   if(u.startsWith('UMKAL7C'))return Math.max(24000,base);
-  if(u.startsWith('EROLO8A')||u.startsWith('EROLO2D')||u.startsWith('SIMOK7B')||u.startsWith('SUKSA2A'))return Math.max(29000,base);
+  if(u.startsWith('EROLO8A')||u.startsWith('SIMOK7B')||u.startsWith('SUKSA2A'))return Math.max(29000,base);
   if(u.startsWith('ASIMO7D'))return 31000;
   return base||15000;
 }
@@ -3077,15 +2663,6 @@ function mkACwithRoute(tmpl,routeWpts,spawnBack){
     if(String(tmpl.star||'').toUpperCase().startsWith('ASIMO7D')){
       a.tAlt=25000;
       a.cfl=250;a.assignedFL=250;a.selAlt=25000;
-    }
-    // Unión publicada EROLO2D -> RT17R: la STAR termina en VOVPO y sigue la
-    // aproximación RNP T RWY 17R (tramo y guía final). EROLO2D es solo 17R:
-    // no existe ruta EROLO2D a 17L. La ROUTE dibuja STAR2D + RT17R encadenadas.
-    if(starApproachLink(tmpl.star)==='RT17R'){
-      a.route=a.route.concat(rt17rRoute().slice(1));
-      a.apprAuth={type:'ILS',rwy:'17R'};
-      a.apprInterceptAlt=3000;
-      a._rt17r=true;
     }
     // Nivel autorizado = nivel al que la aeronave desciende (tAlt), concordante con la etiqueta
     a.cfl=Math.round(a.tAlt/100);
@@ -3183,63 +2760,20 @@ function enforceSid7AAfterFL130(a){
   a.tHdg=n.axisHdg!=null?n.axisHdg:norm(Math.atan2(n.x-a.x,n.y-a.y)*180/Math.PI);
   a.turnDir=null;
 }
-// Aproximacion visual autorizada por CFL 002/004 (17L/17R):
-// intercepta la prolongacion de eje, sigue senda ~3° y aterriza cruzando
-// el umbral a 1550 ft (elevacion de pista); luego desaparece del radar.
+// Aproximacion visual autorizada por CFL 002/004: cruza arco 10 a 4000 ft,
+// arco 7 a 3100 ft y completa el tramo final visual hasta la pista.
 function updateVisualApproach(a){
-  if(!a.visualMode||!a.apprAuth||a.landing||a.landed)return;
+  if(!a.visualMode||!a.apprAuth)return;
   const rwy=a.apprAuth.rwy;
   const d=ilsDistFor(a,rwy);
-  const lat=ilsLatFor(a,rwy);
-  const thr=(rwy==='17R')?{x:THR17R_X,y:THR17R_Y}:{x:THR17L_X,y:THR17L_Y};
-  const THR_ALT=1550; // altitud objetivo al cruzar umbral 17L/17R
-  a.rodSel='max';
-
-  // ── Guiado lateral: interceptar eje de pista y mantener rumbo 177° ──
-  if(d>15 || Math.abs(lat)>4){
-    a.tHdg=Math.round(norm(Math.atan2(thr.x-a.x,thr.y-a.y)*180/Math.PI));
-  }else if(Math.abs(lat)>0.25){
-    const cut=Math.min(30, Math.abs(lat)*12);
-    a.tHdg=Math.round(norm(177 + (lat>0 ? -cut : cut)));
-  }else{
-    a.tHdg=177;
-  }
-
-  // ── Guiado vertical: perfil continuo hasta 1550 ft en umbral ──
-  // Senda 3° como referencia; en tramo final fuerza descenso al umbral.
-  const gsTarget=gsAlt(d);
-  if(d>10){
-    a.tAlt=a.visualEntryAlt||7000;
-  }else if(d>4){
-    // Interceptar senda 3° desde arriba (sin nivelar si viene alto)
-    a.tAlt=Math.max(THR_ALT, Math.round(Math.min(a.tAlt>0?a.tAlt:gsTarget, gsTarget + 200)));
-    if(a.alt > gsTarget + 100) a.tAlt=Math.max(THR_ALT, Math.round(gsTarget));
-  }else if(d>0.25){
-    // Tramo final: seguir senda 3° estricta para llegar a ~1550 en umbral
-    a.tAlt=Math.max(THR_ALT, Math.round(gsTarget));
-    const vSpd=160 - (160-130)*Math.max(0,Math.min(1,(4-d)/3.75));
-    a.tSpd=Math.min(a.tSpd, iasToTas(vSpd, Math.max(a.alt, THR_ALT)));
-  }else{
-    // Ultimo tramo: forzar objetivo al umbral (1550 ft)
-    a.tAlt=THR_ALT;
-    a.tSpd=Math.min(a.tSpd, iasToTas(130, Math.max(a.alt, THR_ALT)));
-  }
-
-  // ── Aterrizaje: cruce de umbral a ~1550 ft ──
-  // Ventana amplia para capturar incluso si llega algo alto (fuerza 1550).
-  if(d<0.28 && a.alt<=THR_ALT+700){
-    a.alt=THR_ALT; a.spd=0; a.landing=true; a.visualMode=false;
-    a.locMode=false; a.gsMode=false;
-    sysLog(a.id+' ✓ ATERRIZAJE VISUAL RWY '+rwy+' (umbral '+THR_ALT+' ft)');
-    setTimeout(()=>{
-      const rmIdx=aircraft.indexOf(a);
-      if(rmIdx<0){a.landed=true;return;}
-      a.landed=true; aircraft=aircraft.filter(x=>!x.landed);
-      if(selected===rmIdx)deselect();else if(selected>rmIdx)selected--;
-      _rbls=_rbls.filter(r=>r.idx1!==rmIdx&&r.idx2!==rmIdx);
-      _rbls.forEach(r=>{if(r.idx1>rmIdx)r.idx1--;if(r.idx2>rmIdx)r.idx2--;});
-      const tc=document.getElementById('tb-count'); if(tc)tc.textContent=aircraft.filter(x=>!x.landed).length;
-    }, 2500);
+  a.tHdg=177;a.rodSel='max';
+  if(d>10){a.tAlt=a.visualEntryAlt||7000;}
+  else if(d>7){a.tAlt=4000;}
+  else if(d>2){a.tAlt=3100;}
+  else{a.tAlt=APT_ELEV+1545*Math.max(0,Math.min(1,d/2));}
+  // Reutiliza la rutina de aterrizaje existente en el ultimo tramo.
+  if(d<0.12&&a.alt<=APT_ELEV+100){
+    a.locRwy=rwy;a.locMode=true;a.gsMode=true;a.visualMode=false;
   }
 }
 /** ¿Alcanzó la aeronave el punto?
@@ -3371,8 +2905,6 @@ const STAR_ENTRY={
   'UMKAL7C_17L': {entryWpt:'UMKAL', entryDist:15, entryHdg:96, spawnDist:20, starLabel:'UMKAL Seven Charlie'},
   'EROLO8A': {entryWpt:'EROLO', entryDist:15, entryHdg:202, spawnDist:20, starLabel:'EROLO Eight Alpha'},
   'EROLO8A_17L': {entryWpt:'EROLO', entryDist:15, entryHdg:202, spawnDist:20, starLabel:'EROLO Eight Alpha'},
-  'EROLO2D': {entryWpt:'EROLO', entryDist:15, entryHdg:202, spawnDist:20, starLabel:'EROLO Two Delta'},
-  'EROLO2D_17R': {entryWpt:'EROLO', entryDist:15, entryHdg:202, spawnDist:20, starLabel:'EROLO Two Delta'},
   'SUKSA2A': {entryWpt:'SUKSA', entryDist:15, entryHdg:358, spawnDist:20, starLabel:'SUKSA Two Alpha'},
   'SUKSA2A_17L': {entryWpt:'SUKSA', entryDist:15, entryHdg:358, spawnDist:20, starLabel:'SUKSA Two Alpha'},
   // Otras STARS: default — reportar al 2do waypoint (comportamiento anterior)
@@ -3596,9 +3128,7 @@ function processReportQueue(now){
 // ════════════════════════════════════════════════════
 const RC=document.getElementById('rc'),ctx=RC.getContext('2d');
 let W=0,H=0,CX=0,CY=0,DPR=1,SZ=0;
-let aircraft=[],selected=-1,paused=false,showMRVAC=true,showFLMinSec=false,showFixNames=true,showAD=true,showCOAST=false,showLPI=false,showMAP=false,showGMAP=false,showRWY17L=true,showRWY17R=true,showRT17R=true,showAwy=false,showSup=false;
-// Fixes que SIGUEN existiendo en WPT/rutas pero cuyo nombre NO se dibuja (pedido del usuario)
-const HIDDEN_FIX_LABELS=new Set(['ANKES','RENCA']);
+let aircraft=[],selected=-1,paused=false,showMRVAC=true,showFLMinSec=false,showFixNames=true,showCOAST=false,showLPI=false,showMAP=false,showGMAP=false,showRWY17L=true,showRWY17R=true,showRT17R=true,showAwy=false,showSup=false;
 // Tamaño de etiqueta radar: 1 (base) a 5 (5×) — controlado desde CONFIG → LABEL
 let labelScale=1;
 // Tamaño de símbolos y nombres de fixes: 1=100% ... 5=180%.
@@ -3607,7 +3137,7 @@ let btnScale=1.15; // base +15% (CONFIG → BUTTON); debe coincidir con --btn-sc
 // Color para líneas de mínimos de sector (cambiar aquí para configurar)
 const SECTOR_MIN_STROKE='rgba(160,185,200,.5)';
 let pendingHdg=null, hdgTurnDir=null; // hdgTurnDir: 'left'|'right'|null — sentido del viraje asignado
-let lastT=performance.now(),conflictPairs=[],msawPairs=[];
+let lastT=performance.now(),conflictPairs=[];
 let currentScale=SCALE_NM;
 let panX=0,panY=0,centerPickMode=false;
 // Touch state
@@ -3616,7 +3146,6 @@ let _dragging=-1,_dragOX=0,_dragOY=0;
 let _liveDragging=-1,_liveDragOX=0,_liveDragOY=0; // LIVE label drag
 let _tapBlipIdx=-1,_tapMoved=false,_tapSX=0,_tapSY=0;
 let _twoTouchActive=false,_twoTouchPos={x:0,y:0};
-let _touchBoost=1; // >1 en tablet: amplia el radio de toque de los blips
 let _measP1=null,_measP2=null,_measCursor=null; // Range/bearing measurement
 let _rbls=[]; // Array of Persistent RBL pairs: {idx1,idx2,id1,id2}
 let _pendingRbl=-1; // Aircraft index waiting for RBL partner
@@ -3636,10 +3165,6 @@ function resize(){
   RC.width=Math.round(vw*DPR);
   RC.height=Math.round(vh*DPR);
   W=RC.width;H=RC.height;CX=W/2;CY=H/2;SZ=Math.min(W,H);
-  // TABLET 11-12": si cambia la orientacion, recalcular el zoom de 14 px/NM.
-  if(_tab11Active&&Math.abs(Math.min(vw,vh)-_tab11FitMin)>60){
-    _tab11FitMin=Math.min(vw,vh);currentScale=tablet11Range();updateRangeLabel();
-  }
   forceRedraw();
 }
 window.addEventListener('resize',resize);
@@ -3738,8 +3263,6 @@ function spawnDep(){
   const id=nextDepId(t.base);
   const a=mkACwithRoute({id,sid:t.sid,spd:t.spd,alt:t.alt,acType:t.acType},r);
   a.depRwy=rwy;
-  // Despegue: etiqueta parpadea en naranjo (otro sector) hasta que el ATC lo ACEPTE.
-  a.handoffPending=true;
   aircraft.push(a);
   autoDepSeq++;
   // Llamada de salida (FRASEOLOGIA RADAR.txt §47): va por la cola de reportes, igual
@@ -3965,7 +3488,7 @@ function delFlightConfirm(){
 }
 /** ¿Hay otro modal abierto? (SUPR no debe dispararse encima de ellos) */
 function _modalOpenBesides(id){
-  return ['devModal','flightsModal','helpModal','frasesModal','offlineModal','offEditModal','starPickModal']
+  return ['devModal','flightsModal','helpModal','frasesModal','offlineModal','offEditModal']
     .some(m=>{const el=document.getElementById(m);return el&&el!==document.getElementById(id)&&getComputedStyle(el).display!=='none';});
 }
 
@@ -4262,9 +3785,7 @@ function applyHold(){
     const hp=HOLD_PATTERNS[a.hold];
     sysLog(a.id+' ABANDONA HOLD '+a.hold+' · retomando STAR');
     readback(a,'leave',hp?hp.fix:a.hold);
-    _releaseHoldSpeed(a);
     a.hold=null;a.holdPhase=null;a.holdDist=0;
-    delete a._heldRep;
     a.expectAppr=null;
     a.vectored=false; // Resume STAR / ruta
     a.lastCmd='SIN INSTRUCCIÓN';
@@ -4292,8 +3813,6 @@ function applyHold(){
   a.hold=name;
   a.holdPhase='tofix';
   a.holdDist=0;
-  a._heldRep=false;      // "establecido en espera" se reporta una sola vez al entrar
-  a._preHoldSpd=a.tSpd;  // guarda la velocidad previa para restaurarla al abandonar
   atcReact(a,'hdg'); // el piloto vira hacia el fix de espera tras el retardo
   // Ingresar al patrón AL NIVEL AUTORIZADO POR ATC (no al nivel publicado del patrón)
   a.atcAlt=true;
@@ -4463,18 +3982,17 @@ function switchCtxTab(tab){
   document.getElementById('ctxOpcSection').style.display=tab==='opc'?'block':'none';
   document.getElementById('ctxTxtSection').style.display=tab==='txt'?'block':'none';
   const tabs={hold:'ctxTabHold',dct:'ctxTabDct',opc:'ctxTabOpc',txt:'ctxTabTxt'};
-  const accents={hold:'#3dd6c3',dct:'#6aa9ff',opc:'#e3c46a',txt:'#7fd4e6'};
+  const accents={hold:'#00a884',dct:'#2f6fd0',opc:'#b89400',txt:'#2f7f9a'};
   Object.entries(tabs).forEach(([k,id])=>{
     const el=document.getElementById(id);
-    if(!el) return;
-    if(k===tab){el.style.background='rgba(255,255,255,.08)';el.style.color=accents[k];el.style.border='1px solid '+accents[k];el.style.boxShadow='inset 0 0 0 1px rgba(255,255,255,.02)';}
-    else{el.style.background='rgba(255,255,255,.03)';el.style.color='#9fb3c2';el.style.border='1px solid rgba(255,255,255,.08)';el.style.boxShadow='none';}
+    if(k===tab){el.style.background='#fff';el.style.color='#000';el.style.border='2px solid '+accents[k];}
+    else{el.style.background='#cdd2d8';el.style.color='#000';el.style.border='1px solid #9aa0a8';}
   });
   if(tab==='opc'){const a=_ctxAcIdx>=0?aircraft[_ctxAcIdx]:null;document.getElementById('ctxOpcInput').value=a?a.opcode||'':'';}
   if(tab==='txt'){const a=_ctxAcIdx>=0?aircraft[_ctxAcIdx]:null;document.getElementById('ctxTxtInput').value=a?a.txt||'':'';}
 }
 function _ctxAc(){return _ctxAcIdx>=0?aircraft[_ctxAcIdx]:null;}
-function validOpcCtx(){const a=_ctxAc();if(!a){closeHoldCtx();return;}a.opcode=(document.getElementById('ctxOpcInput').value||'').substring(0,13).toUpperCase();a.lastCmd='OPCODE: '+a.opcode;if(a.opcode==='RT')applyOpcodeRT(a);sysLog(a.id+' ← OPCODE: '+a.opcode);updateSB();forceRedraw();closeHoldCtx();}
+function validOpcCtx(){const a=_ctxAc();if(!a){closeHoldCtx();return;}a.opcode=(document.getElementById('ctxOpcInput').value||'').substring(0,13).toUpperCase();a.lastCmd='OPCODE: '+a.opcode;sysLog(a.id+' ← OPCODE: '+a.opcode);updateSB();forceRedraw();closeHoldCtx();}
 function resetOpcCtx(){const a=_ctxAc();if(!a){closeHoldCtx();return;}a.opcode='';sysLog(a.id+' ← OPCODE RESET');updateSB();forceRedraw();closeHoldCtx();}
 function validTxtCtx(){const a=_ctxAc();if(!a){closeHoldCtx();return;}a.txt=(document.getElementById('ctxTxtInput').value||'').substring(0,12).toUpperCase();a.lastCmd='TXT: '+a.txt;sysLog(a.id+' ← TXT: '+a.txt);updateSB();forceRedraw();closeHoldCtx();}
 function resetTxtCtx(){const a=_ctxAc();if(!a){closeHoldCtx();return;}a.txt='';sysLog(a.id+' ← TXT RESET');updateSB();forceRedraw();closeHoldCtx();}
@@ -4504,27 +4022,19 @@ function applyHoldCtx(){
     return;
   }
   a.hold=name;a.holdPhase='tofix';a.holdDist=0;
-  a._heldRep=false;      // "establecido en espera" se reporta una sola vez al entrar
-  a._preHoldSpd=a.tSpd;  // guarda la velocidad previa para restaurarla al abandonar
-  // HOLD cancela gu?a vectorial / interceptaci?n / aproximaci?n previa y manda al patr?n.
-  a.vectored=true;
-  a.dctWpt=null;
-  a.locMode=false; a.gsMode=false; a._locRep=false;
-  a.vecFinal=null; a.apprAuth=null; a.visualMode=false;
-  a.turnDir=null;
   atcReact(a,'hdg'); // el piloto vira hacia el fix de espera tras el retardo
-  a.atcAlt=true;
-  a.expectAppr=null; // nuevo hold por men?: sin hora de expectativa
+  a.dctWpt=null;a.atcAlt=true;
+  a.expectAppr=null; // nuevo hold por menú: sin hora de expectativa
   if(hp.spd){atcReact(a,'spd');a.tSpd=hp.spd;}
   a.lastCmd='HOLD '+name;
   const fixInRoute=a.route && a.route.some((wp,i)=>i>a.routeIdx && wp===hp.fix);
   const viaWptAhead=!fixInRoute && hp.viaWpt && a.route &&
     a.route.some((wp,i)=>i>a.routeIdx && wp===hp.viaWpt);
   if(fixInRoute && !a.vectored){
-    a.vectored=true; // HOLD prioritario sobre gu?a/localizador
+    a.vectored=false;
     sysLog(a.id+' → HOLD '+name+' · siguiendo STAR hasta '+name);
   } else if(viaWptAhead && !a.vectored){
-    a.vectored=true; // HOLD prioritario
+    a.vectored=false;
     sysLog(a.id+' → HOLD '+name+' · siguiendo STAR hasta PUMAR luego '+name);
     } else {
       a.vectored=true;
@@ -4569,43 +4079,22 @@ function leaveHoldCtx(){
   const hp=HOLD_PATTERNS[a.hold];
   sysLog(a.id+' ABANDONA HOLD '+a.hold+' · retomando STAR');
   readback(a,'leave',hp?hp.fix:a.hold);
-  _releaseHoldSpeed(a);
   a.hold=null;a.holdPhase=null;a.holdDist=0;
-  delete a._heldRep;
   a.expectAppr=null;
   a.vectored=false;a.dctWpt=null;
   closeHoldCtx();forceRedraw();
 }
-/** TRANSFER desde el men? contextual: entrega el tr?nsito a OTRA DEPENDENCIA.
- *  No es el hand-off espec?fico a Torre del panel lateral (transferTwr). */
+/** CTC TWR desde el menú contextual de la etiqueta — MISMA acción que el botón
+ *  «⇒ TRANSFERIR TWR» del panel de comandos (transferTwr(a)): selecciona la
+ *  aeronave del menú, la transfiere a Santiago Torre 118.1 (handedOff + readback
+ *  «contacto Torre») y cierra el popup. */
 function transferTwrCtx(){
   const a=_ctxAc();
   if(!a){closeHoldCtx();return;}
   selected=_ctxAcIdx;updateSB();
-  a.handedOff=true;
-  a.transferred=true;
-  a.lastCmd='TRANSFER';
-  sysLog(a.id+' TRANSFER a otra dependencia');
-  if(typeof vFbk!=='undefined'&&vFbk)vFbk.textContent='? '+a.id+' TRANSFER';
-  forceRedraw();
+  transferTwr(a);
   closeHoldCtx();
 }
-/** ACCEPT desde el men? contextual: acepta tr?nsito desde OTRA DEPENDENCIA.
- *  Al aceptar, la etiqueta deja de parpadear en naranjo y pasa al azul
- *  de los vuelos bajo control radar (limpia handoff/handedOff). */
-function acceptDepCtx(){
-  const a=_ctxAc();if(!a){closeHoldCtx();return;}
-  a.handoffPending=false;
-  a.handedOff=false;
-  a.transferred=false;
-  a.lastCmd='ACCEPT';
-  selected=_ctxAcIdx;updateSB();
-  sysLog(a.id+' ACCEPT ? tr?nsito aceptado desde otra dependencia');
-  if(typeof vFbk!=='undefined'&&vFbk)vFbk.textContent='? '+a.id+' ACCEPT';
-  forceRedraw();
-  closeHoldCtx();
-}
-
 // ── ROC/ROD — razón de ascenso/descenso MIN/MAX según la tabla BADA ──
 let _rocRodMode=null; // 'roc' | 'rod'
 /** Rangos MIN/MAX de la razón vertical según la performance Eurocontrol (BADA)
@@ -4996,16 +4485,6 @@ function holdLeg(hp){
   return hp.alt>=14000 ? Math.round(hp.spd/40) : Math.round(hp.spd/60);
 }
 
-// Restaura la velocidad previa a la espera al abandonar el patrón.
-// Si el ATC fijó una velocidad nueva durante la espera (a.atcSpd) se usa esa;
-// si no, se vuelve a la velocidad que traía el avión antes de entrar al hold.
-function _releaseHoldSpeed(a){
-  if(!a)return;
-  if(a.atcSpd){a.tSpd=iasToTas(a.atcSpd,a.alt);}
-  else if(a._preHoldSpd!=null){a.tSpd=a._preHoldSpd;}
-  delete a._preHoldSpd;
-}
-
 function updateHoldNav(a,sdt){
   if(!a.hold)return;
   const hp=HOLD_PATTERNS[a.hold];
@@ -5171,14 +4650,10 @@ function determineHoldEntry(a,hp,inHdg){
   }
   a.holdDist=0;
   delete a._intAligned;
-  // Reporte del piloto: SÓLO la primera vez que se establece en el patrón.
-  // En las vueltas siguientes (mismo fix) NO se repite "establecido en espera".
-  if(!a._heldRep){
-    a._heldRep=true;
-    sysLog(a.id+' entrada '+(angle<=70?'DIRECTA':angle<=110?'DESPLAZADO':'GOTA DE AGUA')+
-      ' a HOLD '+a.hold+' (Δ'+Math.round(angle)+'°) · establecido en espera');
-    readback(a,'inheld',a.hold);
-  }
+  sysLog(a.id+' entrada '+(angle<=70?'DIRECTA':angle<=110?'DESPLAZADO':'GOTA DE AGUA')+
+    ' a HOLD '+a.hold+' (Δ'+Math.round(angle)+'°)');
+  // Reporte del piloto: establecido en el patrón de espera publicado
+  readback(a,'inheld',a.hold);
 }
 
 // ════════════════════════════════════════════════════
@@ -5228,11 +4703,6 @@ function updateSB(){
   const starEl=document.getElementById('s-star');
   if(a.starName){starEl.textContent=a.starName;starEl.className='sbt-v';}
   else{starEl.textContent='───';starEl.className='sbt-v';}
-  const routeEl=document.getElementById('s-adsbroute');
-  if(routeEl){
-    const txt=a.routeText||_realRouteText(a.adsbRoute)||'───';
-    routeEl.textContent=txt;routeEl.title=txt;routeEl.className='sbt-v';
-  }
   const pv=document.getElementById('pv');
   if(pendingHdg!==null){pv.textContent=hdg3(pendingHdg)+'°';pv.className='pending-val';}
   else{pv.textContent='NINGUNO';pv.className='pending-val none';}
@@ -5464,148 +4934,6 @@ function setVS(ac,dir,rate){
   readback(ac,type==='ILS'?'appr_ils':'appr_visual',rwy);
   updateSB();forceRedraw();
 }
-
-/** RUTA RT17R (IAC 20 RNP T RWY 17R): VOVPO -> EL243 -> EL184 -> EL148 ->
- *  EL130 -> ARUKI (IF) -> EL069 -> NEGAG (FAP). Perfil vertical simulado
- *  (VOVPO 10000 ... NEGAG 3000): altitudes publicadas de IAC 20 por confirmar.
- *  Sin arcos RF: tramos rectos entre fixes publicados. */
-function rt17rRoute(){
-  const prof=[['VOVPO',10000],['EL243',8200],['EL184',6600],['EL148',5650],
-              ['EL130',5200],['ARUKI',4700],['EL069',3650],['NEGAG',3050]];
-  const out=[];
-  prof.forEach(function(p,i){
-    const w=_w(p[0],p[1]); if(!w)return;
-    const q={x:w.x,y:w.y,alt:p[1],name:p[0]};
-    if(i===prof.length-1)q.entryStrict=true; // FAP: alinear antes del LOC
-    out.push(q);
-  });
-  return out;
-}
-/** OPCODE RT: llegada EROLO8A -> STAR EROLO2D (termina en VOVPO, unica
- *  union publicada con RT17R) y arma la aproximacion RT17R hasta NEGAG
- *  (FAP); desde alli la guia LOC/GS 17R completa la aproximacion. */
-function applyOpcodeRT(a){
-  if(!a||a.role!=='arr'){if(a)sysLog(a.id+' OPCODE RT: solo aplica a llegadas EROLO8A/EROLO2D');return;}
-  if(a._rt17r){sysLog(a.id+' OPCODE RT: RT17R ya armado');return;}
-  if(starApproachLink('EROLO2D_17R')!=='RT17R')return;
-  const st=a.starName||'';
-  if(!/^(?:EROLO8A|EROLO2D)/i.test(st)){sysLog(a.id+' OPCODE RT: requiere llegada EROLO8A o EROLO2D');return;}
-  // VOVPO debe estar por delante: es el punto de union publicado EROLO2D->RT17R.
-  let vi=-1;
-  for(let i=Math.max(0,a.routeIdx+1);a.route&&i<a.route.length;i++){
-    const w=a.route[i];if(!w)continue;
-    if(w.name==='VOVPO'||Math.hypot(w.x-WPT.VOVPO.x,w.y-WPT.VOVPO.y)<0.05){vi=i;break;}
-  }
-  if(vi<0){sysLog(a.id+' OPCODE RT: ya paso VOVPO - EROLO2D/RT17R no aplica');return;}
-  const fromE8=/^EROLO8A/i.test(st);
-  a.route=a.route.slice(0,vi+1).concat(rt17rRoute().slice(1));
-  a.routeIdx=vi-1;
-  a.starName='EROLO2D_17R'; // EROLO2D es solo 17R (via RT17R)
-  a.apprAuth={type:'ILS',rwy:'17R'};
-  a.apprInterceptAlt=3000;
-  a.apprCode=3; // 003: aproximacion IFR 17R (etiqueta C003)
-  a._rt17r=true;
-  a.locMode=false;a.gsMode=false;a.vecFinal=null;a.vectored=false;a.dctWpt=null;
-  a.hold=null;a.holdPhase=null;a.holdDist=0;a.visualMode=false;a.atcAlt=false;
-  a._locRoll=false;a._locRep=false;a._gsNoCap=false;
-  // Autorizacion RT17R: acompaña el descenso con el primer tope publicado (VOVPO 10000).
-  // Nunca asigna ascenso: si ya viene por debajo se mantiene el nivel actual.
-  if(a.tAlt>10000)_setTAlt(a,10000);
-  a.tSpd=Math.min(a.tSpd||250,210);
-  a.lastCmd='RT17R 17R';
-  sysLog(a.id+' OPCODE RT: '+(fromE8?'STAR EROLO8A -> EROLO2D':'STAR EROLO2D')+', RT17R armado (RNP T RWY 17R)');
-  readback(a,'appr_ils','17R');
-  updateSB();forceRedraw();
-}
-/** ── CAMBIO DE STAR EN VUELO ─────────────────────────────────────────
- *  El panel de comandos muestra la STAR de la aeronave seleccionada; al
- *  pulsarla se abre la lista con TODAS las STAR del simulador. Al elegir
- *  una, el vuelo retoma esa STAR volando SIEMPRE al punto de la STAR más
- *  cercano a su posición actual (no al inicio de la ruta), incluso si
- *  venía vectoriado, en espera o con aproximación autorizada. */
-let _starPickAC=null;
-function _starBase(key){return String(key||'').replace(/_\d{2}[LR]$/,'');}
-function starKeysAll(){
-  return Object.keys(STARS).sort(function(x,y){
-    return _starBase(x).localeCompare(_starBase(y))||String(x).localeCompare(String(y));
-  });
-}
-function openStarPicker(){
-  const a=cur();
-  if(!a){sysLog('CAMBIO STAR: selecciona primero un vuelo');return;}
-  if(a.landed||a.landing){sysLog(a.id+' CAMBIO STAR: la aeronave ya aterrizó');return;}
-  if(a.role!=='arr'){sysLog(a.id+' CAMBIO STAR: solo aplica a llegadas (las salidas vuelan SID)');return;}
-  _starPickAC=a;
-  const curKey=a.starName||'';
-  const curBase=_starBase(curKey);
-  const grid=document.getElementById('spGrid');
-  grid.innerHTML=starKeysAll().map(function(k){
-    const rwy=(/_\d{2}[LR]$/.exec(k)||[''])[0].replace('_','');
-    const link=starApproachLink(k);
-    const cur=(k===curKey)||(_starBase(k)===curBase);
-    return '<div class="sp-item'+(cur?' cur':'')+'" onclick="applyStarChange(\''+k+'\')">'+
-      '<div>'+_starBase(k)+'</div><div class="sp-rwy">'+(rwy||'—')+(link?' · '+link:'')+'</div></div>';
-  }).join('');
-  const info=document.getElementById('spInfo');
-  info.innerHTML='Vuelo <b>'+a.id+'</b> · STAR actual <b>'+(curKey||'—')+'</b> · al elegir, vuela directo al punto más cercano de la nueva STAR';
-  const cnt=document.getElementById('spCount');
-  if(cnt)cnt.textContent=starKeysAll().length+' STARS disponibles';
-  document.getElementById('starPickModal').style.display='block';
-}
-function closeStarPicker(){
-  const m=document.getElementById('starPickModal');
-  if(m)m.style.display='none';
-}
-function applyStarChange(starKey){
-  const a=_starPickAC;
-  closeStarPicker();
-  if(!a)return;
-  reassignStar(a,starKey);
-}
-function reassignStar(a,starKey){
-  const wpts=STARS[starKey];
-  if(!a||!wpts||!wpts.length){sysLog('CAMBIO STAR: STAR no disponible');return false;}
-  if(a.landed||a.landing){sysLog(a.id+' CAMBIO STAR: la aeronave ya aterrizó');return false;}
-  if(a.role!=='arr'){sysLog(a.id+' CAMBIO STAR: solo aplica a llegadas (las salidas vuelan SID)');return false;}
-  // Aprobación vigente: se conserva solo si apunta a la misma pista que la STAR nueva
-  const prevAppr=a.apprAuth?{type:a.apprAuth.type,rwy:a.apprAuth.rwy}:null;
-  const prevInt=a.apprInterceptAlt,prevCode=a.apprCode;
-  // 1) Cancelar vectores, espera, aproximación y guía final en curso
-  a.vectored=false;a.dctWpt=null;a.vecFinal=null;a.turnDir=null;
-  a.hold=null;a.holdPhase=null;a.holdDist=0;
-  a.locMode=false;a.gsMode=false;a.visualMode=false;
-  a._locRoll=false;a._locRep=false;a._locNoConv=false;a._locWaitIf=false;a._gsNoCap=false;
-  a.expectAppr=null;a.locRwy=null;
-  a.apprAuth=null;a.apprInterceptAlt=null;a.apprCode=null;a._rt17r=false;
-  if(!a.route)a.route=wpts.slice();
-  // 2) Ruta nueva: STAR (+ unión publicada RT17R cuando corresponde)
-  let route=wpts.slice();
-  const link=starApproachLink(starKey);
-  const rwy=(/_\d{2}[LR]$/.exec(starKey)||[''])[0].replace('_','');
-  if(link==='RT17R'){
-    route=route.concat(rt17rRoute().slice(1));
-    a.apprAuth={type:'ILS',rwy:'17R'};a.apprInterceptAlt=3000;a.apprCode=3;a._rt17r=true;
-  }else if(prevAppr&&rwy&&prevAppr.rwy===rwy){
-    a.apprAuth=prevAppr;a.apprInterceptAlt=prevInt;a.apprCode=prevCode;
-  }
-  a.route=route;
-  a.starName=starKey;
-  // 3) Punto más cercano de la STAR a la posición actual
-  let bi=0,bd=Infinity;
-  for(let i=0;i<wpts.length;i++){
-    const d=Math.hypot(wpts[i].x-a.x,wpts[i].y-a.y);
-    if(d<bd){bd=d;bi=i;}
-  }
-  a.routeIdx=bi-1;                       // próximo objetivo = punto más cercano
-  const tgt=route[bi];
-  a.tHdg=(Math.atan2(tgt.x-a.x,tgt.y-a.y)*180/Math.PI+360)%360;
-  a.lastCmd='STAR '+_starBase(starKey);
-  sysLog(a.id+' ⇄ STAR '+a.starName+' · directo al punto más cercano ('+Math.round(bd)+' NM, punto '+(bi+1)+'/'+wpts.length+')');
-  readback(a,'resume',starKey);
-  updateSB();forceRedraw();
-  return true;
-}
-
 /** "VECTOR PARA EL LOCALIZADOR PISTA 17L/17R, VIRE IZQ/DER RUMBO XXX"
  *  Vira al rumbo + modo vector final: al interceptar el localizador captura automática. */
 function vecFinal(ac,rwy,dir,hdg){
@@ -5793,11 +5121,6 @@ function update(dt){
         let corr=-(lat*LOC_KP + latRate*LOC_KD);
         if(corr>MAX_CUT)corr=MAX_CUT; else if(corr<-MAX_CUT)corr=-MAX_CUT;
         if(Math.abs(lat)<0.004&&Math.abs(latRate)<0.0002)corr=0;
-        // Llegada por STAR ya alineada al LOC (SIMOK7B/UMKAL7C: el tramo final
-        // de la STAR ES el rumbo del localizador ~177°). Si el rumbo ya está en
-        // el curso (<=3°) y dentro del umbral de establecido (0.15 NM), NO
-        // simular viraje de intercepción: mantener el curso del LOC.
-        if(Math.abs(lat)<=0.15&&locDiff(a.hdg)<=3)corr=0;
         a.tHdg=norm(ILS_HDG+corr);
       }
       // Reporte del piloto: establecido en el localizador (una sola vez por interceptación)
@@ -5926,10 +5249,7 @@ function update(dt){
     // lugar del atajo da*1.75, que frena el ascenso 2000 ft antes y hace llegar
     // la aeronave por debajo del mínimo publicado (p. ej. GELUS5B/DILOK7B/NEBEG7C).
     const _depInterm=a.role==='dep'&&a.authLvl&&_tAltE<a.authLvl-100;
-    // Aproximacion visual en tramo final: usar ROD real (no el atajo proporcional)
-    // para garantizar cruce de umbral a 1550 ft.
-    const _visFinal=a.visualMode&&a.apprAuth&&ilsDistFor(a,a.apprAuth.rwy)<6;
-    if(Math.abs(da)<2000&&!_depInterm&&!_visFinal){
+    if(Math.abs(da)<2000&&!_depInterm){
       targetVR=da*1.75;
       vsTc=2.0;
     }else{
@@ -5978,22 +5298,7 @@ function update(dt){
       conflictPairs.push([ai,bj]);
     }
   }
-  // ── STCA: campanilla de 4 tonos cortos al iniciarse el conflicto ──
-  if(conflictPairs.length){
-    const _now=performance.now();
-    if(!_stcaActive||(_now-_stcaLastBell)>20000){_stcaBell();_stcaLastBell=_now;}
-    _stcaActive=true;
-  }else{_stcaActive=false;}
-  document.getElementById('conflict-warn').style.display=conflictPairs.length?'inline':'none';
-  // ── MSAW: vigilancia de mínimos de sector ──
-  // En LOC/GS queda DESACTIVADO: la aeronave ya está en senda de planeo/LOC.
-  msawPairs=[];
-  alive.forEach(function(a){
-    if(a.locMode||a.gsMode)return;
-    const _min=_msawMinAt(a.x,a.y);
-    if(_min!=null&&a.alt<_min-200)msawPairs.push(aircraft.indexOf(a));
-  });
-  document.getElementById('msaw-warn').style.display=msawPairs.length?'inline':'none';
+  document.getElementById('conflict-warn').style.display=conflictPairs.length?'':'none';
   document.getElementById('tb-count').textContent=alive.length;
   if(selected>=0&&selected<aircraft.length)updateSB();
 }
@@ -6185,7 +5490,7 @@ function drawRunways(){
         if(x<-20||x>W+20||y<-20||y>H+20)return;
         ctx.beginPath();ctx.arc(x,y,(i===pts.length-1?2.8:2.2)*DPR,0,Math.PI*2);
         ctx.fillStyle=style;ctx.fill();
-        if(showFixNames&&q.name&&!HIDDEN_FIX_LABELS.has(q.name)){ctx.fillStyle=style;ctx.font=`${8*DPR*fixScale}px Share Tech Mono,monospace`;ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillText(q.name,x+4*DPR*fixScale,y-3*DPR*fixScale);}
+        if(showFixNames&&q.name){ctx.fillStyle=style;ctx.font=`${8*DPR*fixScale}px Share Tech Mono,monospace`;ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillText(q.name,x+4*DPR*fixScale,y-3*DPR*fixScale);}
       });
     };
     // Arcos RF publicados: cada tramo gira a la derecha alrededor del centro
@@ -6260,31 +5565,6 @@ function drawNAVAIDs(){
   });
 }
 
-// ── Aeródromos principales de la red (símbolo AD + indicativo) ──
-function drawAD(){
-  if(!showAD)return;
-  const w2x=wx=>CX+(wx-panX)*nmPx(1);
-  const w2y=wy=>CY-(wy-panY)*nmPx(1);
-  ctx.save();
-  const r=4.2*DPR;
-  AD_PRINCIPALES.forEach(function(ad){
-    const cx=w2x(ad.x),cy=w2y(ad.y);
-    if(cx<-40||cx>W+40||cy<-40||cy>H+40)return;
-    // Círculo con eje de pista y punto central: símbolo AD de la red
-    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
-    ctx.fillStyle='rgba(90,190,210,.10)';ctx.fill();
-    ctx.strokeStyle='rgba(120,215,230,.85)';ctx.lineWidth=1.3*DPR;ctx.stroke();
-    ctx.beginPath();ctx.moveTo(cx-r*.55,cy+r*.55);ctx.lineTo(cx+r*.55,cy-r*.55);
-    ctx.strokeStyle='rgba(120,215,230,.7)';ctx.lineWidth=1*DPR;ctx.stroke();
-    ctx.beginPath();ctx.arc(cx,cy,1.3*DPR,0,Math.PI*2);
-    ctx.fillStyle='rgba(150,235,245,.95)';ctx.fill();
-    ctx.font='bold '+(8.5*DPR)+'px Share Tech Mono,monospace';
-    ctx.fillStyle='rgba(140,225,235,.9)';ctx.textAlign='left';ctx.textBaseline='bottom';
-    ctx.fillText(ad.id,cx+r+2*DPR,cy-r-1*DPR);
-  });
-  ctx.restore();
-}
-
 // ── Restricted Zones (AIP Chile ENR 5.1 — Zonas P,R,D) ─
 function drawRestrictedZones(){
   const w2x=wx=>CX+(wx-panX)*nmPx(1);
@@ -6319,11 +5599,10 @@ function drawRestrictedZones(){
         const px=w2x(v.x),py=w2y(v.y);
         if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
       });
-            ctx.closePath();
+      ctx.closePath();
       // Línea continua (sin setLineDash)
-      const _isOuterBoundary = z.name==='OUTER_BOUNDARY';
-      ctx.strokeStyle = _isOuterBoundary ? 'rgba(255,122,26,0.95)' : SECTOR_MIN_STROKE;
-      ctx.lineWidth = _isOuterBoundary ? 2.2*DPR : (isOuter?1.5*DPR:1.2*DPR);
+      ctx.strokeStyle=SECTOR_MIN_STROKE;
+      ctx.lineWidth=isOuter?1.5*DPR:1.2*DPR;
       ctx.stroke();
     }
     if(showFLMinSec){
@@ -6555,7 +5834,6 @@ function drawWaypoints(){
     // SCSE fixes visibles con NAMES
     'ARSUS','ANDAK','KUGAP','KILIN',
     // ANKES: IAF de UMKAL7B/SIMOK6D/ASIMO5C/SABLA5A (el "ANKON" de las cartas)
-    // Símbolo visible; su rótulo se oculta con HIDDEN_FIX_LABELS.
     'ANKES']);
   // Rótulos 50 % más grandes (pedido del usuario 2026-10-23): 5.6 → 8.4 px
   const NAMED_BIG=new Set(['UMKAL','NEBEG','ALBAL','EROLO','ANKES']);
@@ -6581,7 +5859,7 @@ function drawWaypoints(){
     // Filtro solo para zona SCEL (<60 NM del aeropuerto): evita ocultar fixes
     // lejanos (p.ej. ANDAK en SCSE, y=189) que caen por casualidad en la misma
     // banda perpendicular al eje prolongado 17.
-    // ANKES queda EXENTO del filtro de símbolos: el punto sigue visible, pero su rótulo está oculto.
+    // ANKES queda EXENTO (pedido 2026-10-23): su rótulo grande sí debe verse.
     if(name!=='ANKES'&&Math.hypot(w.x,w.y)<60&&latToAxis(w)>=5.8&&latToAxis(w)<=7.8)return;
     const isNamed=NAMED.has(name);
 
@@ -6594,7 +5872,7 @@ function drawWaypoints(){
       ctx.fillStyle='rgba(255,200,0,.55)';ctx.fill();
       ctx.strokeStyle='rgba(255,215,0,.95)';ctx.lineWidth=2*DPR;ctx.stroke();
       ctx.shadowBlur=0;
-      if(showFixNames&&!HIDDEN_FIX_LABELS.has(name)){
+      if(showFixNames){
         ctx.fillStyle='rgba(255,220,80,1)';
          ctx.font=`bold ${5.6*DPR*fixScale}px Share Tech Mono,monospace`;ctx.textAlign='left';ctx.textBaseline='bottom';
          ctx.fillText('RENCA',cx+sz+3*DPR*fixScale,cy-1*DPR*fixScale);
@@ -6612,7 +5890,7 @@ function drawWaypoints(){
       ctx.fillStyle='rgba(255,160,40,.6)';ctx.fill();
       ctx.strokeStyle='rgba(255,170,50,.95)';ctx.lineWidth=1.8*DPR;ctx.stroke();
       ctx.shadowBlur=0;
-      if(showFixNames&&!HIDDEN_FIX_LABELS.has(name)){
+      if(showFixNames){
         ctx.fillStyle='rgba(255,180,80,1)';
          const bigFs=(NAMED_BIG.has(name)?8.4:5.6)*fixScale; // ×1.5 para UMKAL/NEBEG/ALBAL/EROLO/ANKES
          ctx.font=`bold ${bigFs*DPR}px Share Tech Mono,monospace`;ctx.textAlign='left';ctx.textBaseline='bottom';
@@ -6645,7 +5923,6 @@ function drawAC(){
     const pos=acXY(a);
     const isSel=a.sel,isLoc=a.locMode,isGs=a.gsMode;
     const isConf=conflictPairs.some(p=>p.includes(idx));
-    const isMsaw=msawPairs.includes(idx);
     // Color based on state — naranja NÍTIDO para TWR (handedOff)/APPR/GS (antes #853400 ilegible)
     const col=isGs?'#ff8c00':isLoc?'#00ff88':isSel?'#00e87a':(a.transferred||a.handedOff)?'#ff9d42':'#34a7e9';
 
@@ -6692,12 +5969,6 @@ function drawAC(){
       ctx.beginPath();ctx.arc(pos.x,pos.y,9*DPR,0,Math.PI*2);
       ctx.strokeStyle='rgba(255,68,68,.65)';ctx.lineWidth=1.3*DPR;ctx.stroke();
     }
-    // MSAW ring (ámbar discontinuo)
-    if(isMsaw){
-      ctx.save();ctx.setLineDash([2.5*DPR,2*DPR]);
-      ctx.beginPath();ctx.arc(pos.x,pos.y,11*DPR,0,Math.PI*2);
-      ctx.strokeStyle='rgba(255,184,32,.85)';ctx.lineWidth=1.3*DPR;ctx.stroke();ctx.restore();
-    }
 
     // LOC/GS ring
     if(isLoc||isGs){
@@ -6743,7 +6014,7 @@ function drawAC(){
     ctx.restore();
 
     // ── Thales/TopSky style data block ──────────────────
-    drawLabel(a,lbx,lby,isSel,isLoc||isGs,isConf,isMsaw,col);
+    drawLabel(a,lbx,lby,isSel,isLoc||isGs,isConf,col);
   }
 }
 
@@ -6760,7 +6031,7 @@ function sidLabelText(a){
   return(a.starName||'').replace(/_\d{2}[LR]$/,'');
 }
 
-function drawLabel(a,lbx,lby,isSel,isILS,isConf,isMsaw,col){
+function drawLabel(a,lbx,lby,isSel,isILS,isConf,col){
   const F0=14*DPR*labelScale,F1=11*DPR*labelScale,LH=F1*0.92,PAD=2.5*DPR*labelScale,BAR=F0*0.95;
   const isGs=a.gsMode;
 
@@ -6824,34 +6095,29 @@ function drawLabel(a,lbx,lby,isSel,isILS,isConf,isMsaw,col){
   const boxH=BAR+LH*(3+extraRows)+PAD;
   const bx=lbx,by=lby-BAR*.5;
 
-  // ── STCA / MSAW warning banners (above the label) ─────
-  const _warnH=BAR*0.85;
-  const _drawWarn=function(txt,y,fill,stroke){
-    const w=boxW*1.15,x=bx-(w-boxW)/2;
-    ctx.fillStyle=fill;roundRect(ctx,x,y,w,_warnH,1.5*DPR);ctx.fill();
-    ctx.strokeStyle=stroke;ctx.lineWidth=0.8*DPR;
-    roundRect(ctx,x,y,w,_warnH,1.5*DPR);ctx.stroke();
+  // ── STCA warning banner (above the label) ────────────
+  if(isConf){
+    const stcaW=boxW*1.15;
+    const stcaH=BAR*0.85;
+    const stcaX=bx-(stcaW-boxW)/2;
+    const stcaY=by-stcaH-1.5*DPR;
+    ctx.fillStyle='rgba(220,30,30,.95)';
+    roundRect(ctx,stcaX,stcaY,stcaW,stcaH,1.5*DPR);ctx.fill();
+    ctx.strokeStyle='rgba(255,80,80,.8)';ctx.lineWidth=0.8*DPR;
+    roundRect(ctx,stcaX,stcaY,stcaW,stcaH,1.5*DPR);ctx.stroke();
     ctx.fillStyle='#fff';ctx.font=`bold ${F1}px Share Tech Mono,monospace`;
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(txt,x+w/2,y+_warnH/2);
-  };
-  if(isConf)_drawWarn('⚠ STCA',by-_warnH-1.5*DPR,'rgba(220,30,30,.95)','rgba(255,80,80,.8)');
-  if(isMsaw)_drawWarn('⚠ MSAW',by-(isConf?2*_warnH+3*DPR:_warnH+1.5*DPR),'rgba(200,120,0,.95)','rgba(255,184,32,.85)');
+    ctx.fillText('⚠ STCA',stcaX+stcaW/2,stcaY+stcaH/2);
+  }
 
   // ── Shadow for readability ────────────────────────────
   ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=3*DPR;
   if(isSel){ctx.shadowColor='rgba(0,240,120,.15)';ctx.shadowBlur=6*DPR;}
 
-const _blinkOn=Math.floor(Date.now()/500)%2===0;
-  const _pending=a.handoffPending===true;
-  const _blink=_pending&&_blinkOn;
-  const _pendBright=_blink?'rgba(255,157,66,.98)':'rgba(255,120,20,.55)';
-  const _pendHex=_blink?'#ff9d42':'#b36a20';
-  const _pendSoft=_blink?'rgba(255,157,66,.95)':'rgba(255,120,20,.5)';
   // ── Background card ───────────────────────────────────
   ctx.fillStyle=isSel?'rgba(8,26,44,.99)':'#000';
-  ctx.strokeStyle=_pending?_pendBright:(isSel?'rgba(0,240,120,.9)':(a.transferred||a.handedOff)?'rgba(255,157,66,.85)':
-    isGs?'rgba(255,157,66,.75)':isILS?'rgba(0,255,136,.7)':'rgba(52,167,233,.7)');
+  ctx.strokeStyle=isSel?'rgba(0,240,120,.9)':(a.transferred||a.handedOff)?'rgba(255,157,66,.85)':
+    isGs?'rgba(255,157,66,.75)':isILS?'rgba(0,255,136,.7)':'rgba(52,167,233,.7)';
   ctx.lineWidth=(isSel?1.8:1.2)*DPR;
   roundRect(ctx,bx,by,boxW,boxH,1.5*DPR);ctx.fill();ctx.shadowBlur=0;
 
@@ -6866,27 +6132,26 @@ const _blinkOn=Math.floor(Date.now()/500)%2===0;
   }
 
   // ── Header bar tint ────────────────────────────────────
-  ctx.fillStyle=_pending?(_blink?'rgba(255,160,70,.18)':'rgba(255,120,20,.07)'):(isSel?'rgba(0,240,120,.1)':(a.transferred||a.handedOff)?'rgba(255,160,70,.12)':
-    isGs?'rgba(255,160,70,.1)':isILS?'rgba(0,255,136,.08)':'rgba(52,167,233,.12)');
+  ctx.fillStyle=isSel?'rgba(0,240,120,.1)':(a.transferred||a.handedOff)?'rgba(255,160,70,.12)':
+    isGs?'rgba(255,160,70,.1)':isILS?'rgba(0,255,136,.08)':'rgba(52,167,233,.12)';
   roundRect(ctx,bx,by,boxW,BAR,1.5*DPR);
   ctx.fill();
 
   // ── Row 0: Callsign (left) + SSR code (right) ────────
-  // Despegue pendiente de aceptaci?n: parpadea NARANJO (otro sector); ACCEPT -> azul.
-    ctx.textBaseline='top';
+  ctx.textBaseline='top';
   ctx.font=`bold ${F0}px Share Tech Mono,monospace`;
-  ctx.fillStyle=_pending?_pendHex:(isSel?'#00f08a':(isGs||a.transferred||a.handedOff)?'#ff9d42':isILS?'#00ff88':'#34a7e9');
+  ctx.fillStyle=isSel?'#00f08a':(isGs||a.transferred||a.handedOff)?'#ff9d42':isILS?'#00ff88':'#34a7e9';
   ctx.textAlign='left';ctx.fillText(L0,bx+PAD,by+1.2*DPR);
   // SSR code on the right side of header
   ctx.font=`bold ${F1}px Share Tech Mono,monospace`;
-  ctx.fillStyle=_pending?_pendBright:(isSel?'rgba(0,240,120,.8)':(a.transferred||a.handedOff)?'rgba(255,157,66,.85)':'rgba(52,167,233,.8)');
+  ctx.fillStyle=isSel?'rgba(0,240,120,.8)':(a.transferred||a.handedOff)?'rgba(255,157,66,.85)':'rgba(52,167,233,.8)';
   ctx.textAlign='right';
   const ssrW=(a.cfl!==Math.round(a.alt/100)||Math.abs(a.tAlt-a.alt)>100)?'◈ '+L0r:L0r;
   ctx.fillText(ssrW,bx+boxW-PAD,by+1.5*DPR);
 
   // ── Row 1: FL ±± FL ────────────────────────────────────
   ctx.textAlign='left';
-  ctx.fillStyle=_pending?_pendBright:(isSel?'rgba(0,240,120,.95)':(a.transferred||a.handedOff)?'rgba(255,157,66,.95)':'rgba(52,167,233,.95)');
+  ctx.fillStyle=isSel?'rgba(0,240,120,.95)':(a.transferred||a.handedOff)?'rgba(255,157,66,.95)':'rgba(52,167,233,.95)';
   ctx.font=`bold ${F1}px Share Tech Mono,monospace`;
   ctx.fillText(L1,bx+PAD,by+BAR);
   // OPCODE: a la derecha del nivel autorizado con 3 espacios
@@ -6897,7 +6162,7 @@ const _blinkOn=Math.floor(Date.now()/500)%2===0;
   }
 
   // ── Row 2: GS + heading + acType/WTC ──────────────────
-  ctx.fillStyle=_pending?_pendHex:((isGs||a.transferred||a.handedOff)?'#ff9d42':isILS?'#00ff88':'#34a7e9');
+  ctx.fillStyle=(isGs||a.transferred||a.handedOff)?'#ff9d42':isILS?'#00ff88':'#34a7e9';
   ctx.font=`bold ${F1}px Share Tech Mono,monospace`;
   ctx.fillText(L2,bx+PAD,by+BAR+LH);
 
@@ -6906,7 +6171,7 @@ const _blinkOn=Math.floor(Date.now()/500)%2===0;
   ctx.font=`bold ${F1}px Share Tech Mono,monospace`;
   ctx.strokeStyle='rgba(0,0,0,.9)';ctx.lineWidth=2.6*DPR;
   ctx.strokeText(L3,bx+PAD,by+BAR+LH*2);
-  ctx.fillStyle=_pending?_pendHex:(isSel?'#b87333':(a.transferred||a.handedOff)?'#ff9d42':'#ffb347');
+  ctx.fillStyle=isSel?'#b87333':(a.transferred||a.handedOff)?'#ff9d42':'#853400';
   ctx.fillText(L3,bx+PAD,by+BAR+LH*2);
   // ── Row 4: SID de salida — QUINTA LÍNEA, amarillo dorado ──
   let row4=0;
@@ -7054,31 +6319,6 @@ function drawAirwaysSup(){
   const w2x=wx=>CX+(wx-panX)*nmPx(1);
   const w2y=wy=>CY-(wy-panY)*nmPx(1);
   ctx.save();
-
-  // AWY-SUP solo FUERA del ?rea terminal SCEL (OUTER_BOUNDARY de SECTOR_MIN).
-  // Se recorta con even-odd: rect?ngulo completo + pol?gono terminal => el interior queda fuera del clip.
-  // Si no existe OUTER_BOUNDARY (datos offline editados), se usan todos los pol?gonos SECTOR_MIN.
-  ctx.beginPath();
-  ctx.rect(0,0,W,H);
-  const _zones=[];
-  if(typeof SECTOR_MIN!=='undefined' && SECTOR_MIN){
-    if(SECTOR_MIN.OUTER_BOUNDARY && SECTOR_MIN.OUTER_BOUNDARY.vertices && SECTOR_MIN.OUTER_BOUNDARY.vertices.length>=3){
-      _zones.push(SECTOR_MIN.OUTER_BOUNDARY);
-    }else{
-      Object.values(SECTOR_MIN).forEach(z=>{
-        if(z && z.vertices && z.vertices.length>=3)_zones.push(z);
-      });
-    }
-  }
-  _zones.forEach(z=>{
-    z.vertices.forEach((v,i)=>{
-      const px=w2x(v.x),py=w2y(v.y);
-      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
-    });
-    ctx.closePath();
-  });
-  ctx.clip('evenodd');
-
   ctx.strokeStyle='rgba(90,160,255,.55)'; // azul intenso (vs gris azulado de AWY-INF)
   ctx.lineWidth=1.4*DPR;                  // -30% respecto de 2*DPR
   ctx.font='bold '+(9*DPR)+'px monospace';
@@ -7095,13 +6335,14 @@ function drawAirwaysSup(){
       if(i===0)ctx.moveTo(sx,sy);else ctx.lineTo(sx,sy);
     }
     ctx.stroke();
-    // designador UV al medio del trazado (tambi?n recortado fuera del ?rea terminal)
+    // designador UV al medio del trazado
     const mid=pts[Math.floor(pts.length/2)];
     ctx.fillStyle='rgba(140,195,255,.75)';
     ctx.fillText(a.nombre,w2x(mid[0]),w2y(mid[1]));
   }
   ctx.restore();
 }
+
 // ── RBL (Range/Bearing Line) functions ──────────────────
 const RBL_MAX=20; // Maximum simultaneous RBLs
 /** Formato de tiempo estimado HH:MM a partir de minutos. */
@@ -7529,13 +6770,6 @@ function toggleFLMinSec(){
   btn.classList.toggle('off',!showFLMinSec);
   forceRedraw();
 }
-function toggleAD(){
-  showAD=!showAD;
-  const btn=document.getElementById('adBtn');
-  btn.classList.toggle('on',showAD);
-  btn.classList.toggle('off',!showAD);
-  forceRedraw();
-}
 function toggleCoast(){
   showCOAST=!showCOAST;
   const btn=document.getElementById('coastBtn');
@@ -7701,8 +6935,7 @@ function drawMapBackground(){
 // ════════════════════════════════════════════════════
 //  GMAP — OpenStreetMap street tiles (calles y avenidas)
 // ════════════════════════════════════════════════════
-const GMAP_TILE_URL='https://api.mapbox.com/styles/v1/mapbox/streets-v11/tiles/{z}/{x}/{y}?access_token=pk.eyJ1IjoicGNjaGlsZSIsImEiOiJjbXhpYnJleHkwOXlrMnlvaXRoY2V3aG41In0.5yFi1uOuydIxxBvuV0AJ_w';
-const GMAP_SUBDOMAINS = ['a', 'b', 'c'];
+const GMAP_TILE_URL='https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const GMAP_TILE_CACHE={};
 let _gmapRedrawPending=false;
 
@@ -7763,8 +6996,7 @@ function drawGMAPBackground(){
           if(!_gmapRedrawPending){_gmapRedrawPending=true;
             requestAnimationFrame(()=>{_gmapRedrawPending=false;forceRedraw();});}
         };
-        const s = GMAP_SUBDOMAINS[Math.floor(Math.random()*GMAP_SUBDOMAINS.length)];
-        img.src = GMAP_TILE_URL.replace('{s}',s).replace('{z}',z).replace('{x}',tx).replace('{y}',ty);
+        img.src=GMAP_TILE_URL.replace('{z}',z).replace('{x}',tx).replace('{y}',ty);
         GMAP_TILE_CACHE[key]=img;
       }
     }
@@ -8344,33 +7576,7 @@ function frasesSave(){
 //  Fuente única editable: datos_offline.json
 // ════════════════════════════════════════════════════
 const OFFLINE_KEY='SIMOK7B @';
-let _offData=null,_offSection='',_mrvacSel=0;
-// Conversión ARP SCEL ↔ lat/lon real (grados decimales)
-const OFF_COS=Math.cos(SCEL_LAT*Math.PI/180);
-function offXYToLL(x,y){return{lat:SCEL_LAT+(Number(y)||0)/60,lon:SCEL_LNG+(Number(x)||0)/(60*OFF_COS)};}
-function offLLToXY(lat,lon){return{x:(Number(lon)-SCEL_LNG)*60*OFF_COS,y:(Number(lat)-SCEL_LAT)*60};}
-/** Decimal → HHMMSS compacto: 332334S / 0704706W. */
-function offToHMS(v,pos,neg,digits){
-  const a=Math.abs(Number(v)||0);
-  let d=Math.floor(a),m=Math.floor((a-d)*60),sec=Math.round(((a-d)*60-m)*60);
-  if(sec>=60){sec=0;m++;if(m>=60){m=0;d++;}}
-  return String(d).padStart(digits,'0')+String(m).padStart(2,'0')+String(sec).padStart(2,'0')+(Number(v)<0?neg:pos);
-}
-function offLLToHMS(lat,lon){return{lat:offToHMS(lat,'N','S',2),lon:offToHMS(lon,'E','W',3)};}
-/** HHMMSS → decimal. Acepta 332334S, 33 23 34 S y 33°23'34"S. */
-function offHMSToLL(latS,lonS){
-  function one(s){
-    const t=String(s||'').toUpperCase().replace(/[°º'"]/g,' ').replace(/\s+/g,' ').trim();
-    const m=t.match(/^(\d{2,3})\s*(\d{2})\s*(\d{2})\s*([NSEW])?$/);
-    if(!m)return NaN;
-    const d=+m[1],mi=+m[2],se=+m[3],h=m[4]||'';
-    if(mi>59||se>59)return NaN;
-    let v=d+mi/60+se/3600;
-    if(h==='S'||h==='W')v=-v;
-    return v;
-  }
-  return{lat:one(latS),lon:one(lonS)};
-}
+let _offData=null,_offSection='';
 
 const OFF_SCHEMAS={
   mrvac:{title:'MRVAC — MÍNIMOS DE SECTOR',key:'name',preview:true,fields:[
@@ -8378,7 +7584,7 @@ const OFF_SCHEMAS={
     {f:'alt',label:'NIVEL MÍNIMO'},
     {f:'fill',label:'RELLENO (rgba)'},
     {f:'stroke',label:'BORDE (rgba)'},
-    {f:'vertices',label:'COORDENADAS LAT/LON HHMMSS',type:'verts'}
+    {f:'vertices',label:'COORDENADAS x,y;x,y;…',type:'verts'}
   ]},
   zonas:{title:'ZONAS RESTRINGIDAS',key:'name',preview:true,fields:[
     {f:'name',label:'NOMBRE'},
@@ -8434,7 +7640,6 @@ function openOfflineEditor(section){
   if(!sch)return;
   _offSection=section;
   document.getElementById('offEditTitle').textContent='▸ OFFLINE — '+sch.title;
-  document.getElementById('offEditModal').style.width=section==='mrvac'?'min(1180px,97vw)':'';
   _offLoad(section,()=>{
     _offRender();
     document.getElementById('offEditModal').style.display='flex';
@@ -8466,7 +7671,7 @@ function _offLoad(section,cb){
   }catch(e){finish(null);}
 }
 function _offFromBuiltins(section){
-  if(section==='mrvac')return Object.values(SECTOR_MIN).map(z=>({name:z.name,alt:z.alt||'',altEdited:!!z.altEdited,fill:z.fill||'',stroke:z.stroke||'',vertices:z.vertices.map(v=>[+v.x.toFixed(3),+v.y.toFixed(3)])}));
+  if(section==='mrvac')return Object.values(SECTOR_MIN).map(z=>({name:z.name,alt:z.alt||'',fill:z.fill||'',stroke:z.stroke||'',vertices:z.vertices.map(v=>[+v.x.toFixed(3),+v.y.toFixed(3)])}));
   if(section==='zonas')return Object.values(RESTRICTED).map(z=>({name:z.name,label:z.label||'',altLimit:z.altLimit||'',fill:z.fill||'',stroke:z.stroke||'',vertices:z.vertices.map(v=>[+v.x.toFixed(3),+v.y.toFixed(3)])}));
   if(section==='sectores')return Object.values(SECTORES).map(z=>({name:z.name,fill:z.fill||'',stroke:z.stroke||'',vertices:z.vertices.map(v=>[+v.x.toFixed(3),+v.y.toFixed(3)])}));
   if(section==='fixes')return Object.keys(WPT).map(k=>({fix:k,x:+WPT[k].x.toFixed(3),y:+WPT[k].y.toFixed(3),alt:WPT[k].alt||0,pron:FIX_PRON[k]||''}));
@@ -8492,12 +7697,11 @@ function _offRender(){
   const sch=OFF_SCHEMAS[_offSection];
   const list=document.getElementById('offEditList');
   const arr=_offData||[];
-  if(_offSection==='mrvac'){_offRenderMrvac();return;}
   if(!arr.length){list.innerHTML='<div class="fr-empty">Sin entradas — usa ＋ AGREGAR</div>';}
   else{list.innerHTML=arr.map((it,i)=>_offCard(it,i,sch)).join('');}
   list.insertAdjacentHTML('beforeend','<div style="text-align:center;margin-top:10px">'+
     '<button class="fr-btn" onclick="offAdd()">＋ AGREGAR</button> '+
-    '<button class="fr-btn save" onclick="offSave()">'+(_offSection==='mrvac'?'💾 GUARDAR EN ARCHIVO PRINCIPAL':'💾 GUARDAR datos_offline.json')+'</button></div>');
+    '<button class="fr-btn save" onclick="offSave()">💾 GUARDAR datos_offline.json</button></div>');
   // Vista previa gráfica del polígono (secciones con preview:true)
   if(sch.preview){
     list.querySelectorAll('canvas.off-prev').forEach(cv=>{
@@ -8506,114 +7710,8 @@ function _offRender(){
     });
   }
 }
-/** Editor MRVAC: un solo sector, gráfico grande y coordenadas HHMMSS. */
-function _offRenderMrvac(){
-  const list=document.getElementById('offEditList');
-  const arr=_offData||[];
-  if(!arr.length){
-    list.innerHTML='<div class="fr-empty">Sin sectores — usa ＋ AGREGAR SECTOR</div>'+
-      '<div style="text-align:center;margin-top:10px"><button class="fr-btn" onclick="offAdd()">＋ AGREGAR SECTOR</button> '+
-      '<button class="fr-btn save" onclick="offSave()">💾 GUARDAR EN ARCHIVO PRINCIPAL</button></div>';
-    return;
-  }
-  if(_mrvacSel<0||_mrvacSel>=arr.length)_mrvacSel=0;
-  const opts=arr.map((it,i)=>'<option value="'+i+'"'+(i===_mrvacSel?' selected':'')+'>'+_escAttr(it.name||('SECTOR '+(i+1)))+'</option>').join('');
-  const it=arr[_mrvacSel];
-  list.innerHTML=
-    '<div class="fr-row mrvac-pick"><label>SECTOR A EDITAR</label>'+
-      '<select id="mrvacSectorSel" onchange="offMrvacSelect(this.value)">'+opts+'</select></div>'+
-    _offMrvacFields(it,_mrvacSel)+
-    '<div class="mrvac-work"><div class="mrvac-canvas-wrap"><canvas id="mrvacBig" width="520" height="420"></canvas></div>'+
-      '<div class="mrvac-coords">'+_offMrvacCoordTable(it,_mrvacSel)+'</div></div>'+
-    '<div style="text-align:center;margin-top:10px"><button class="fr-btn" onclick="offAdd()">＋ AGREGAR SECTOR</button> '+
-      '<button class="fr-btn save" onclick="offSave()">💾 GUARDAR EN ARCHIVO PRINCIPAL</button></div>';
-  const cv=document.getElementById('mrvacBig');if(cv)_offMrvacDraw(cv,it);
-}
-function _offMrvacFields(it,i){
-  const inp=(f,label,val)=>'<div class="fr-row"><label>'+label+'</label><input type="text" value="'+_escAttr(val==null?'':val)+'" data-i="'+i+'" data-f="'+f+'" onchange="offEdit(this)"></div>';
-  return '<div class="fr-card"><h4>MRVAC <span class="fr-id">'+_escAttr(it.name||'')+'</span></h4>'+
-    inp('name','NOMBRE',it.name)+inp('alt','NIVEL MÍNIMO',it.alt)+
-    inp('fill','RELLENO (rgba)',it.fill)+inp('stroke','BORDE (rgba)',it.stroke)+
-    '<div class="fr-row"><button class="fr-btn" style="color:#ff4060;border-color:rgba(255,64,96,.35)" onclick="offDel('+i+')">✕ ELIMINAR SECTOR</button></div></div>';
-}
-function _offMrvacCoordTable(it,i){
-  const vs=it.vertices||[];
-  const rows=vs.map((p,r)=>{
-    const ll=offXYToLL(p[0],p[1]),h=offLLToHMS(ll.lat,ll.lon);
-    const inp=(f,v,t)=>'<input type="text" value="'+_escAttr(v)+'" data-i="'+i+'" data-r="'+r+'" data-f="'+f+'" onchange="offMrvacVertEdit(this)" title="'+t+'">';
-    return '<tr><td class="mrvac-n">'+(r+1)+'</td>'+
-      '<td>'+inp('latH',h.lat,'LAT HHMMSS, ej. 332334S')+'</td>'+
-      '<td>'+inp('lonH',h.lon,'LON HHMMSS, ej. 0704706W')+'</td>'+
-      '<td style="width:30px"><button class="fr-btn" style="color:#ff4060;border-color:rgba(255,64,96,.35)" onclick="offMrvacVertDel('+r+')">✕</button></td></tr>';
-  }).join('');
-  return '<div class="mrvac-coord-head">COORDENADAS · HHMMSS</div>'+
-    '<div class="off-vt-note">Solo LAT/LON en HHMMSS (grados/minutos/segundos + hemisferio). La conversión interna a NM del ARP SCEL es automática.</div>'+
-    '<table class="mrvac-ct"><thead><tr><th>#</th><th>LAT</th><th>LON</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>'+
-    '<button class="fr-btn" onclick="offMrvacVertAdd()">＋ VÉRTICE</button>';
-}
-function _offMrvacDraw(cv,it){
-  const ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
-  ctx.clearRect(0,0,W,H);
-  ctx.fillStyle='rgba(4,12,22,.75)';ctx.fillRect(0,0,W,H);
-  ctx.strokeStyle='rgba(240,192,64,.07)';ctx.lineWidth=1;
-  for(let x=40;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
-  for(let y=40;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-  ctx.fillStyle='#8a6a20';ctx.font='11px monospace';
-  ctx.fillText(String(it.name||'SECTOR')+'  ·  '+(it.alt||'SIN MÍNIMO'),12,18);
-  const vs=it.vertices||[];
-  if(!vs.length){ctx.fillStyle='#2a6080';ctx.font='12px monospace';ctx.fillText('sin vértices — pulsa ＋ VÉRTICE',12,H/2);return;}
-  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-  vs.forEach(v=>{minX=Math.min(minX,v[0]);maxX=Math.max(maxX,v[0]);minY=Math.min(minY,v[1]);maxY=Math.max(maxY,v[1]);});
-  const padL=54,padR=28,padT=34,padB=34;
-  const spanX=(maxX-minX)||1,spanY=(maxY-minY)||1;
-  const scale=Math.min((W-padL-padR)/spanX,(H-padT-padB)/spanY);
-  const ox=padL+((W-padL-padR)-spanX*scale)/2,oy=padT+((H-padT-padB)-spanY*scale)/2;
-  const px=v=>ox+(v[0]-minX)*scale,py=v=>H-oy-(v[1]-minY)*scale;
-  ctx.beginPath();
-  vs.forEach((v,i)=>{const X=px(v),Y=py(v);if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);});
-  ctx.closePath();
-  ctx.fillStyle=it.fill||'rgba(0,180,90,.10)';ctx.fill();
-  ctx.strokeStyle=it.stroke||'rgba(0,200,100,.65)';ctx.lineWidth=2;ctx.stroke();
-  vs.forEach((v,i)=>{
-    const X=px(v),Y=py(v);
-    ctx.beginPath();ctx.arc(X,Y,4,0,Math.PI*2);ctx.fillStyle='#f0c040';ctx.fill();
-    ctx.strokeStyle='#02090f';ctx.lineWidth=1;ctx.stroke();
-    const label=String(i+1);
-    ctx.font='bold 13px monospace';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.9)';
-    ctx.strokeText(label,X-22,Y+4);ctx.fillStyle='#ffe08a';ctx.fillText(label,X-22,Y+4);
-  });
-}
-function offMrvacSelect(v){
-  const i=parseInt(v,10);
-  if(Number.isFinite(i)){_mrvacSel=i;_offRender();}
-}
-function offMrvacVertEdit(inp){
-  const i=parseInt(inp.dataset.i,10),r=parseInt(inp.dataset.r,10),f=inp.dataset.f;
-  const it=_offData[i];if(!it||!it.vertices||!it.vertices[r])return;
-  if(f!=='latH'&&f!=='lonH')return;
-  const p=it.vertices[r];
-  const ll0=offXYToLL(p[0],p[1]),cur=offLLToHMS(ll0.lat,ll0.lon);
-  const parsed=offHMSToLL(f==='latH'?inp.value:cur.lat,f==='lonH'?inp.value:cur.lon);
-  if(!Number.isFinite(parsed.lat)||!Number.isFinite(parsed.lon)){_offStatus('HHMMSS inválido — usa 332334S / 0704706W',true);return;}
-  const xy=offLLToXY(parsed.lat,parsed.lon);p[0]=xy.x;p[1]=xy.y;
-  const tr=inp.closest('tr');
-  const ll=offXYToLL(p[0],p[1]),h=offLLToHMS(ll.lat,ll.lon);
-  const set=(k,val)=>{const el=tr.querySelector('input[data-f="'+k+'"]');if(el)el.value=val;};
-  set('latH',h.lat);set('lonH',h.lon);
-  const cv=document.getElementById('mrvacBig');if(cv)_offMrvacDraw(cv,it);
-}
-function offMrvacVertAdd(){
-  const it=_offData[_mrvacSel];if(!it)return;
-  const vs=it.vertices||(it.vertices=[]),last=vs[vs.length-1]||[0,0];
-  vs.push([last[0],last[1]]);_offRender();
-}
-function offMrvacVertDel(r){
-  const it=_offData[_mrvacSel];if(!it||!it.vertices)return;
-  it.vertices.splice(r,1);_offRender();
-}
 function _offCard(it,i,sch){
   const rows=sch.fields.map(f=>{
-    if(_offSection==='mrvac'&&f.f==='vertices')return _offVertTable(it,i);
     let v=it[f.f];
     if(f.type==='verts')v=(v||[]).map(p=>p.join(',')).join(';');
     if(f.type==='list')v=(v||[]).join(',');
@@ -8691,40 +7789,18 @@ function offEdit(inp){
     return{fix:c[0].toUpperCase(),alt:parseInt(c[1])||0,spdMin:parseInt(c[2])||0,spdMax:parseInt(c[3])||0};
   }).filter(Boolean);
   else it[f]=inp.value;
-  if(_offSection==='mrvac'&&f==='alt')it.altEdited=true;
   // refrescar vista previa si la sección la tiene
-  if(_offSection==='mrvac'){
-    const cv=document.getElementById('mrvacBig');if(cv)_offMrvacDraw(cv,it);
-    if(f==='name'){
-      const opt=document.querySelector('#mrvacSectorSel option[value="'+i+'"]');
-      if(opt)opt.textContent=it.name||('SECTOR '+(i+1));
-    }
-  }else if(OFF_SCHEMAS[_offSection].preview){
+  if(OFF_SCHEMAS[_offSection].preview){
     const cv=document.querySelector('canvas.off-prev[data-i="'+i+'"]');
     if(cv)_offPreview(cv,it);
   }
 }
 function offAdd(){
   const sch=OFF_SCHEMAS[_offSection];
-  if(_offSection==='mrvac'){
-    const def='NUEVO'+( _offData.length+1);
-    const name=prompt('NOMBRE DEL NUEVO SECTOR MRVAC:',def);
-    if(name===null)return;
-    const it={name:String(name).trim().toUpperCase()||def,alt:'',altEdited:false,
-      fill:'rgba(0,180,90,.02)',stroke:'rgba(0,200,100,.35)',vertices:[]};
-    _offData.push(it);_mrvacSel=_offData.length-1;_offRender();return;
-  }
   const it={};sch.fields.forEach(f=>{it[f.f]=f.type==='verts'?[]:(f.type==='list'?[]:(f.type==='starpts'?[]:''));});
   _offData.push(it);_offRender();
 }
-function offDel(i){
-  _offData.splice(i,1);
-  if(_offSection==='mrvac'){
-    if(_mrvacSel>=_offData.length)_mrvacSel=_offData.length-1;
-    if(_mrvacSel<0)_mrvacSel=0;
-  }
-  _offRender();
-}
+function offDel(i){_offData.splice(i,1);_offRender();}
 function _offStatus(msg,isErr){
   const st=document.getElementById('offEditStatus');
   st.textContent=msg;st.className='fr-status'+(isErr?' err':'');st.style.display='block';
@@ -8767,12 +7843,8 @@ function offSave(){
       body:JSON.stringify(full)
     }).then(r=>r.json()).then(res=>{
       if(res.ok){
-        sysLog('OFFLINE guardado → datos_offline.json');
-        if(_offSection==='mrvac'){
-          _offStatus('💾 Guardado datos_offline.json ('+total+' entradas). Grabando SECTOR_MIN en el archivo principal…');
-          return offSaveMain();
-        }
         _offStatus('💾 Guardado: '+res.archivo+' ('+total+' entradas). Recarga la página para aplicar.');
+        sysLog('OFFLINE guardado → datos_offline.json');
       }else{
         _offStatus('✗ Error: '+(res.error||'desconocido'),true);
       }
@@ -8794,36 +7866,16 @@ function offSave(){
   });
 }
 
-/** Graba el bloque SECTOR_MIN editado dentro de SCEL_ATC_Radar.html. */
-function offSaveMain(){
-  if(_offSection!=='mrvac')return Promise.resolve();
-  return fetch('/save/mrvac_html',{
-    method:'POST',
-    headers:{'Content-Type':'application/json; charset=utf-8'},
-    body:JSON.stringify({mrvac:_offData})
-  }).then(r=>r.json()).then(res=>{
-    if(res.ok){
-      _offStatus('💾 Guardado: datos_offline.json + '+res.archivo+' ('+res.sectores+' sectores MRVAC). Recarga la página para aplicar.');
-      sysLog('OFFLINE MRVAC → SECTOR_MIN grabado en SCEL_ATC_Radar.html');
-    }else{
-      _offStatus('✗ Error al grabar el HTML principal: '+(res.error||'desconocido'),true);
-    }
-  }).catch(e=>{
-    _offStatus('💾 JSON guardado. Para grabar en el HTML principal inicia el servidor local (servir.bat).',false);
-    sysLog('OFFLINE MRVAC: sin servidor — HTML principal no actualizado');
-  });
-}
-
 // ════════════════════════════════════════════════════
 //  FLIGHTS MODAL — Crear vuelos de simulación
 // ════════════════════════════════════════════════════
-const _FLIGHT_FIELD_IDS=['ffHora','ffCallsign','ffTipo','ffStar','ffFlAct','ffFlCcl','ffFlReq','ffIdioma'];
+const _FLIGHT_FIELD_IDS=['ffHora','ffCallsign','ffTipo','ffStar','ffFlAct','ffFlCcl','ffFlReq'];
 function _fillStarDatalist(){
   const dl=document.getElementById('starList');
   if(!dl)return;
   dl.innerHTML='';
   Object.keys(STARS).forEach(k=>{
-    const base=k.replace(/_(?:17L|17R)$/,'');
+    const base=k.replace(/_17L$/,'');
     const o=document.createElement('option');
     o.value=base;
     o.label=k;
@@ -8862,18 +7914,13 @@ function _planRows(){
 function _planMarkup(){
   const rows=_planRows();
   if(!rows.length)return '<div class="plan-empty">No hay vuelos programados ni salidas activas.</div>';
-  let h='<div class="plan-row head"><div>ID / SSR<br>TIPO·VEL</div><div>ORG→DST</div><div>HORA</div><div>RUTA</div><div>SID / ESTADO</div></div>';
-  rows.forEach(r=>{h+='<div class="plan-row"><div class="plan-main"><b>'+_planEsc(r.id)+'</b> '+_planEsc(r.ssr)+'<div class="plan-sub">'+_planEsc(r.type)+' · '+_planEsc(r.spd)+'kt</div></div><div>'+_planEsc(r.origin)+'→'+_planEsc(r.dest)+'</div><div class="plan-time">'+_planEsc(r.time)+'</div><div class="plan-route" title="'+_planEsc(r.route)+'">'+_planEsc(r.route)+'</div><div>'+_planEsc(r.sid)+'<div class="plan-status">'+_planEsc(r.status)+'</div></div></div>';});
+  let h='<div class="plan-row head"><div>IDENTIFICACION / SSR<br>TIPO · VELOCIDAD</div><div>PROCEDENCIA → DESTINO</div><div>HORA PREVISTA</div><div>RUTA</div><div>SID / ESTADO</div></div>';
+  rows.forEach(r=>{h+='<div class="plan-row"><div class="plan-main"><b>'+_planEsc(r.id)+'</b> · '+_planEsc(r.ssr)+'<div class="plan-sub">'+_planEsc(r.type)+' · '+_planEsc(r.spd)+' kt</div></div><div>'+_planEsc(r.origin)+' → '+_planEsc(r.dest)+'</div><div class="plan-time">'+_planEsc(r.time)+'</div><div class="plan-route">'+_planEsc(r.route)+'</div><div>'+_planEsc(r.sid)+'<div class="plan-status">'+_planEsc(r.status)+'</div></div></div>';});
   return h;
 }
 function openPlanPopup(){const p=document.getElementById('planPopup');if(!p)return;p.style.display='block';renderPlanPopup();}
 function closePlanPopup(){const p=document.getElementById('planPopup');if(p)p.style.display='none';}
 function renderPlanPopup(){const l=document.getElementById('planList');if(l)l.innerHTML=_planMarkup();}
-function togglePlanCollapse(){
-  const p=document.getElementById('planPopup'); if(!p)return;
-  const c=p.classList.toggle('collapsed');
-  const b=document.getElementById('planCollapseBtn'); if(b)b.textContent=c?'▸':'▾';
-}
 function openPlanSecondary(){
   const w=window.open('','SCEL_PLAN','width=1100,height=700,resizable=yes,scrollbars=yes');
   if(!w)return;
@@ -8913,8 +7960,6 @@ document.addEventListener('DOMContentLoaded',function(){
     if(e.key==='Escape'){
       const m=document.getElementById('flightsModal');
       if(m&&m.style.display==='block')closeFlightsModal();
-      const sp=document.getElementById('starPickModal');
-      if(sp&&sp.style.display==='block')closeStarPicker();
     }
   });
 });
@@ -8923,7 +7968,7 @@ document.addEventListener('DOMContentLoaded',function(){
 function parseFlightLine(line){
   const parts=line.split(',').map(s=>s.trim());
   if(parts.length<5)return{error:'Se requieren al menos 5 campos (HORA,CALLSIGN,TIPO,STAR,FL_ACT)'};
-  const[hora,callsign,tipo,starRaw,flAct,flCcl,flReq,idioma]=parts;
+  const[hora,callsign,tipo,starRaw,flAct,flCcl,flReq]=parts;
   if(!callsign)return{error:'CALLSIGN vacío'};
   if(!tipo)return{error:'TIPO vacío'};
   if(!starRaw)return{error:'STAR vacía'};
@@ -8945,8 +7990,7 @@ function parseFlightLine(line){
   const ccl=parseFL(flCcl)||alt;
   const req=parseFL(flReq)||ccl;
 
-  return{hora:horaOK,callsign:callsign.toUpperCase(),tipo:tipo.toUpperCase(),starKey,routeWpts,alt,ccl,req,
-         lang:_normSpeechLang(idioma)};
+  return{hora:horaOK,callsign:callsign.toUpperCase(),tipo:tipo.toUpperCase(),starKey,routeWpts,alt,ccl,req};
 }
 
 /** Find a STAR key by partial match. E.g. 'EROLO8A' → 'EROLO8A_17L' */
@@ -8957,9 +8001,6 @@ function findStarKey(raw){
     if(k.toUpperCase().replace(/[_ ]/g,'')===u)return k;
     if(k.toUpperCase()===u)return k;
   }
-  // EROLO2D existe solo para 17R (via RT17R): una referencia heredada tipo
-  // EROLO2D_17L se resuelve a EROLO2D_17R sin reintroducir ninguna ruta a 17L.
-  if(u.indexOf('EROLO2D')===0&&STARS['EROLO2D_17R'])return 'EROLO2D_17R';
   // Partial match — start of key
   for(const k of Object.keys(STARS)){
     if(k.toUpperCase().startsWith(u))return k;
@@ -8971,16 +8012,6 @@ function findStarKey(raw){
   return null;
 }
 
-/** Idioma del vuelo: ""=(auto por callsign) · "es" · "en" */
-function _normSpeechLang(v){
-  const t=String(v==null?'':v).trim().toUpperCase();
-  if(!t||t==='AUTO'||t==='-')return '';
-  if(/^(ES|ESP|SPA|CAST|ESPANOL|ESPAÑOL|SPANISH)$/.test(t))return 'es';
-  if(/^(EN|ENG|ING|INGLES|INGLÉS|ENGLISH)$/.test(t))return 'en';
-  return '';
-}
-/** Etiqueta para el mensaje de creación del vuelo */
-function _langTag(lang){return lang==='es'?' · IDIOMA ES':lang==='en'?' · IDIOMA EN':'';}
 /** Parse FL notation: 'F300'/'FL150'/'300' → 30000/15000/30000, '10000' → 10000 */
 function parseFL(s){
   if(!s)return 0;
@@ -8998,7 +8029,7 @@ function addFlightFromFields(){
   const result=document.getElementById('fmResult');
   const v=id=>{const el=document.getElementById(id);return el?el.value.trim():'';};
   const hora=v('ffHora'),callsign=v('ffCallsign'),tipo=v('ffTipo'),star=v('ffStar'),
-        flAct=v('ffFlAct'),flCcl=v('ffFlCcl'),flReq=v('ffFlReq'),idioma=v('ffIdioma');
+        flAct=v('ffFlAct'),flCcl=v('ffFlCcl'),flReq=v('ffFlReq');
 
   // Validate required fields
   if(!hora||!callsign||!tipo||!star){
@@ -9007,7 +8038,7 @@ function addFlightFromFields(){
   }
 
   // Reuse the line parser (HORA,CALLSIGN,TIPO,STAR,FL_ACT,FL_CCL,FL_REQ)
-  const line=[hora,callsign,tipo,star,flAct,flCcl,flReq,idioma].join(',');
+  const line=[hora,callsign,tipo,star,flAct,flCcl,flReq].join(',');
   const parsed=parseFlightLine(line);
   if(parsed.error){
     result.innerHTML='<span class="err">'+parsed.error+'</span>';
@@ -9027,7 +8058,6 @@ function addFlightFromFields(){
     alt:parsed.alt,
     ccl:parsed.ccl,
     req:parsed.req,
-    lang:parsed.lang,
     spd:250,
     spawned:false
   };
@@ -9045,12 +8075,11 @@ function addFlightFromFields(){
 
   // Resultado: creado (hora ya alcanzada) o programado (hora futura)
   clearFlightFields();
-  const _langSel=document.getElementById('ffIdioma');if(_langSel)_langSel.value=idioma;
   const fmc=document.getElementById('fmCount');
   if(fmc)fmc.textContent=scenarioState.spawned+'/'+scenarioState.total+' programados · reloj '+getCurrentTimeHHMM();
   if(sched.spawned){
-    result.innerHTML='✓ '+parsed.callsign+' ('+parsed.tipo+') STAR '+parsed.starKey+' FL'+Math.round(parsed.alt/100)+'→CCL FL'+Math.round(parsed.ccl/100)+' creado'+_langTag(parsed.lang);
-    sysLog('✈ '+parsed.callsign+' ('+parsed.tipo+') STAR '+parsed.starKey+' FL'+Math.round(parsed.alt/100)+'→CCL FL'+Math.round(parsed.ccl/100)+_langTag(parsed.lang));
+    result.innerHTML='✓ '+parsed.callsign+' ('+parsed.tipo+') STAR '+parsed.starKey+' FL'+Math.round(parsed.alt/100)+'→CCL FL'+Math.round(parsed.ccl/100)+' creado';
+    sysLog('✈ '+parsed.callsign+' ('+parsed.tipo+') STAR '+parsed.starKey+' FL'+Math.round(parsed.alt/100)+'→CCL FL'+Math.round(parsed.ccl/100));
   } else {
     result.innerHTML='⏱ '+parsed.callsign+' programado para las '+parsed.hora+' (reloj simulado '+getCurrentTimeHHMM()+')';
     sysLog('✈ '+parsed.callsign+' programado a las '+parsed.hora+' (reloj simulado '+getCurrentTimeHHMM()+')');
@@ -9063,7 +8092,7 @@ function addFlightFromFields(){
 //  XML format:
 //  <scenario name="Ejercicio 1">
 //    <flight time="14:00" callsign="LXP201" type="A321" star="EROLO8A"
-//           flAct="F300" flCcl="F260" flReq="F100" lang="es" />
+//           flAct="F300" flCcl="F260" flReq="F100" />
 //  </scenario>
 
 let scenarioState=null; // {name, flights:[{time,entry},...], spawned:0, total:0}
@@ -9126,7 +8155,6 @@ function parseAndLoadScenario(xmlStr,fileName){
     const flAct=el.getAttribute('flAct')||el.getAttribute('alt')||'';
     const flCcl=el.getAttribute('flCcl')||flAct;
     const flReq=el.getAttribute('flReq')||flCcl;
-    const idioma=el.getAttribute('lang')||el.getAttribute('idioma')||'';
 
     if(!time||!callsign||!starRaw){
       errors.push('Flight '+(i+1)+': missing time/callsign/star');
@@ -9165,7 +8193,6 @@ function parseAndLoadScenario(xmlStr,fileName){
       alt:alt,
       ccl:ccl,
       req:req,
-      lang:_normSpeechLang(idioma),
       spawned:false
     });
   });
@@ -9302,42 +8329,12 @@ function tickScenario(){
   });
 
   // All flights spawned?
-  if(scenarioState.spawned>=scenarioState.total&&!scenarioState.doneLogged){
-    scenarioState.doneLogged=true;
+  if(scenarioState.spawned>=scenarioState.total){
     sysLog('✓ Escenario "'+scenarioState.name+'" completado — todos los vuelos activos');
   }
 }
 
 /** Spawn a single flight from scenario data */
-
-/** Vuelos iniciales al arranque de la simulación (solicitados). */
-function spawnInitialFlights(){
-  if(liveMode) return;
-  const defs=[
-    {id:'CACIQUE', acType:'C130', star:'UMKAL7C', alt:28000, ccl:24000, req:24000},
-    {id:'SKU235',  acType:'A321', star:'SUKSA2A_17R', alt:31000, ccl:15000, req:15000},
-    // LAN800 llega por EROLO8A a FL250: el ATC decide en ruta. OPCODE RT -> EROLO2D + RT17R (17R).
-    {id:'LAN800',  acType:'A321', star:'EROLO8A', alt:29000, ccl:25000, req:12000},
-  ];
-  defs.forEach(function(d){
-    if(aircraft.some(function(a){return a.id===d.id;})) return;
-    const starKey=findStarKey(d.star);
-    if(!starKey||!STARS[starKey]){ sysLog('Init: STAR no encontrada '+d.star); return; }
-    const a=mkACwithRoute({id:d.id,star:starKey,spd:250,alt:d.alt,acType:d.acType}, STARS[starKey]);
-    if(d.ccl){
-      a.atcAlt=true;
-      const cclAlt=starCclAlt(starKey,d.ccl);
-      a.tAlt=cclAlt; a.cfl=Math.round(cclAlt/100); a.assignedFL=Math.round(cclAlt/100); a.selAlt=cclAlt;
-    }
-    a.reqFL=Math.round((d.req||d.ccl||d.alt)/100);
-    a.entryTime=getCurrentTimeHHMM();
-    aircraft.push(a);
-  });
-  const tb=document.getElementById('tb-count'); if(tb) tb.textContent=aircraft.filter(function(x){return !x.landed;}).length;
-  forceRedraw();
-  sysLog('Vuelos iniciales: CACIQUE C130 UMKAL7C FL280>240, SKU235 A321 SUKSA2A FL310>150, LAN800 A321 EROLO8A FL290>250 RFL120 (ATC decide EROLO2D/RT17R)');
-}
-
 function spawnFlight(f){
   const tmpl={
     id:f.callsign,
@@ -9358,7 +8355,6 @@ function spawnFlight(f){
     a.selAlt=cclAlt;
   }
   a.reqFL=Math.round(f.req/100);
-  if(f.lang){a.speechLang=f.lang;_setSpeechLangOverride(a.id,f.lang);}
   a.entryTime=f.time;
 
   aircraft.push(a);
@@ -9402,26 +8398,14 @@ const LIVE_POINTS=[
 ];
 const LIVE_RADIUS=750; // Default radius (NM) — overridden per point
 
-// ── adsb.fi: cobertura complementaria 250 NM N/S de SCEL ──
-// Se consulta por separado y se deduplica por hex con adsb.lol/OpenSky/AirNav.
-// Límite público: ~1 req/s (se usa caché de servidor y 3 puntos cada 40 s).
-const ADSBFI_POINTS=[
-  {n:'SCEL-250',lat:-33.45,lon:-70.66,r:250},
-  {n:'N-250',   lat:-29.28,lon:-70.66,r:250},  // 250 NM al norte de SCEL
-  {n:'S-250',   lat:-37.62,lon:-70.66,r:250}   // 250 NM al sur de SCEL
-];
-function _adsbfiUrl(p){return 'https://opendata.adsb.fi/api/v3/lat/'+p.lat+'/lon/'+p.lon+'/dist/'+(p.r||250);}
-
 // Detectar proxy CORS (solo con servidor local)
 const LIVE_PROXY=(location.protocol==='http:'||location.protocol==='https:')?'/proxy/':'';
 const LIVE_FR24=(location.protocol==='http:'||location.protocol==='https:')?'/live/fr24':'';
 const LIVE_CHILE=(location.protocol==='http:'||location.protocol==='https:')?'/live/chile':'';
 const LIVE_OSKY=(location.protocol==='http:'||location.protocol==='https:')?'/live/opensky':'';
 const LIVE_AIRNAV=(location.protocol==='http:'||location.protocol==='https:')?'/live/airnav':'';
-const LIVE_ADSBFI=(location.protocol==='http:'||location.protocol==='https:')?'/live/adsbfi':'';
-const LIVE_FFM=(location.protocol==='http:'||location.protocol==='https:')?'/live/ffm':'';
 
-  console.log('[LIVE] LIVE_PROXY='+(LIVE_PROXY||'(empty)')+' LIVE_FR24='+(LIVE_FR24||'(empty)')+' LIVE_CHILE='+(LIVE_CHILE||'(empty)')+' LIVE_OSKY='+(LIVE_OSKY||'(empty)')+' LIVE_AIRNAV='+(LIVE_AIRNAV||'(empty)')+' LIVE_ADSBFI='+(LIVE_ADSBFI||'(empty)')+'  protocol='+location.protocol);
+  console.log('[LIVE] LIVE_PROXY='+(LIVE_PROXY||'(empty)')+' LIVE_FR24='+(LIVE_FR24||'(empty)')+' LIVE_CHILE='+(LIVE_CHILE||'(empty)')+' LIVE_OSKY='+(LIVE_OSKY||'(empty)')+' LIVE_AIRNAV='+(LIVE_AIRNAV||'(empty)')+'  protocol='+location.protocol);
 
 // Convert lat/lon → radar x,y (NM desde centro SCEL)
 function ll2xy(lat,lon){
@@ -9438,19 +8422,10 @@ function _normAC(ac){
     cs:(ac.flight||'').trim(),
     reg:ac.r||'', tipo:ac.t||'',
     alt:ac.alt_baro||ac.alt_baro_geom||ac.altitude||0,
-    altGeom:ac.alt_geom||0,
     spd:ac.gs||ac.tas||ac.ias||0,
-    gs:ac.gs||0, tas:ac.tas||0, ias:ac.ias||0,
     hdg:ac.track||ac.heading||ac.true_heading||0,
-    track:ac.track||0, trueHeading:ac.true_heading||0,
     lat:ac.lat, lon:ac.lon,
     squawk:ac.squawk||'', category:ac.category||'',
-    navQnh:ac.nav_qnh||0, navAltitudeMcp:ac.nav_altitude_mcp||0, navAltitudeFms:ac.nav_altitude_fms||0,
-    baroRate:ac.baro_rate||0, geomRate:ac.geom_rate||0,
-    emergency:ac.emergency||'', seen:ac.seen||0, seenPos:ac.seen_pos||0,
-    messages:ac.messages||0, rssi:ac.rssi||0, dst:ac.dst||0, dir:ac.dir||0,
-    ownOp:ac.ownOp||'', year:ac.year||'',
-    raw:ac,
     lblX:24, lblY:-42, // draggable label offset (larger match simulated)
     lastUpdate:Date.now()
   };
@@ -9462,42 +8437,35 @@ function _isBanned(label){return _banMap.has(label)&&Date.now()<_banMap.get(labe
 function _ban(label,ms){_banMap.set(label,Date.now()+ms);console.warn('[LIVE] banned '+label+' for '+Math.round(ms/1000)+'s');}
 
 // ─── Free public CORS proxies for ADSB (no Python server needed) ───
-// corsproxy.io ahora pide API key → no se usa. cors.lol es el primario.
 const _CORS_PROXIES = [
-  'https://api.cors.lol/?url=',
+  'https://corsproxy.io/?url=',
   'https://api.allorigins.win/raw?url=',
   'https://api.codetabs.com/v1/proxy?quest='
 ];
-/** Parse JSON directo o envuelto por r.jina.ai */
-function _parseAdsbText(txt){
-  try{return JSON.parse(txt);}catch(e){}
-  const m=String(txt).match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
-  if(m){try{return JSON.parse(m[1]);}catch(e2){}}
-  return null;
-}
-/** Try to fetch ADSB data directly from browser using public CORS proxies. */
-async function _tryFetchADSB(url, label, timeoutMs=15000, attempts){
+/** Try to fetch ADSB data directly from browser using multiple proxies */
+async function _tryFetchADSB(url, label, timeoutMs=15000){
   if(_isBanned('direct-'+label)){return[];}
-  for(const attempt of (attempts||['jina','direct',..._CORS_PROXIES])){
+  // 1) Try direct CORS fetch first
+  for(const attempt of ['direct',..._CORS_PROXIES]){
     if(attempt!=='direct' && _isBanned(label+attempt)) continue;
     try{
       const ctrl=new AbortController();
       const tid=setTimeout(()=>ctrl.abort(),timeoutMs);
-      const fetchUrl=attempt==='direct'?url:(attempt==='jina'?('https://r.jina.ai/'+url):attempt+encodeURIComponent(url));
-      const r=await fetch(fetchUrl,{signal:ctrl.signal,mode:'cors',credentials:'omit'});
+      const fetchUrl=attempt==='direct'?url:attempt+encodeURIComponent(url);
+      const mode=attempt==='direct'?'cors':'same-origin';
+      const r=await fetch(fetchUrl,{signal:ctrl.signal,mode});
       clearTimeout(tid);
       if(r.ok){
-        const txt=await r.text();
-        const j=_parseAdsbText(txt);
-        const list=j?(j.ac||j.aircraft||j.states||[]):[];
+        const j=await r.json();
+        const list=j.ac||j.aircraft||j.states||[];
         if(list.length>0){
-          console.log(`[LIVE] ${attempt} ${label}: ${list.length} aircraft`);
+          console.log(`[LIVE] ${attempt==='direct'?'direct':''} ${label}: ${list.length} aircraft`);
           return list;
         }
       }
     }catch(e){
       if(attempt!=='direct'){_ban(label+attempt,30000);}
-      console.log(`[LIVE] ${attempt} ${label}: ${e.message}`);
+      console.log(`[LIVE] ${attempt==='direct'?'direct':''} ${label}: ${e.message}`);
     }
   }
   _ban('direct-'+label,30000);
@@ -9585,7 +8553,7 @@ async function fetchLiveAll(){
   if(liveFetchBusy)return; // refresco 1s: saltar si la petición anterior sigue en curso
   liveFetchBusy=true;
   liveDebug.calls++;
-  if(liveMap.size===0)liveStatus='CONNECTING';
+  liveStatus='CONNECTING';
   try{
     const merged=new Map();
     const ctrl=new AbortController();
@@ -9605,13 +8573,6 @@ async function fetchLiveAll(){
         fetches.push(_fetchAndMerge(url,'adsb.lol-'+pt.n,merged,ctrl.signal));
       }
     }
-    // 2b) adsb.fi: 250 NM centro/norte/sur de SCEL (cobertura complementaria)
-    if(LIVE_ADSBFI){
-      for(const pt of ADSBFI_POINTS){
-        const url=LIVE_ADSBFI+'?lat='+pt.lat+'&lon='+pt.lon+'&r='+pt.r;
-        fetches.push(_fetchAndMerge(url,'adsb.fi-'+pt.n,merged,ctrl.signal));
-      }
-    }
     // 3) OpenSky via server
     if(LIVE_OSKY){
       fetches.push(_fetchAndMerge(LIVE_OSKY,'OpenSky',merged,ctrl.signal));
@@ -9619,10 +8580,6 @@ async function fetchLiveAll(){
     // 4) AirNav RadarBox via server (full Chile coverage, gRPC-web)
     if(LIVE_AIRNAV){
       fetches.push(_fetchAndMerge(LIVE_AIRNAV,'AirNav',merged,ctrl.signal));
-    }
-    // 5) FreeFlightMap 250 NM (free key; aggregates adsb.lol/adsb.fi)
-    if(LIVE_FFM){
-      fetches.push(_fetchAndMerge(LIVE_FFM+'?lat=-33.45&lon=-70.66&r=250','FreeFlightMap',merged,ctrl.signal));
     }
     
     // Wait for all fetches to complete
@@ -9652,17 +8609,6 @@ async function fetchLiveAll(){
           if(n.hex&&n.lat!=null&&n.lon!=null&&!merged.has(n.hex)) merged.set(n.hex,n);
         }
         if(merged.size>0){console.log('[LIVE] direct adsb.lol → '+merged.size+' unique');break;}
-      }
-      // 2b) Fallback directo adsb.fi (sin servidor): cors.lol primero, luego jina.
-      if(merged.size===0){
-        for(const pt of ADSBFI_POINTS){
-          const list=await _tryFetchADSB(_adsbfiUrl(pt),'fi-'+pt.n,20000,['https://api.cors.lol/?url=','jina','direct']);
-          for(const ac of list){
-            const n=_normAC(ac);
-            if(n.hex&&n.lat!=null&&n.lon!=null&&!merged.has(n.hex)) merged.set(n.hex,n);
-          }
-          if(merged.size>0){console.log('[LIVE] direct adsb.fi → '+merged.size+' unique');break;}
-        }
       }
       if(merged.size===0){
         const osUrl='https://opensky-network.org/api/states/all?lamin=-56&lamax=-17&lomin=-76&lomax=-64';
@@ -9757,285 +8703,6 @@ async function fetchLiveAll(){
   liveFetchBusy=false;
 }
 
-
-// ════════════════════════════════════════════════════
-//  REAL — captura única MODE S → ejercicio simulado
-// ════════════════════════════════════════════════════
-let _realBusy=false;
-let _realLoadPoint=1;
-const REAL_LOAD_POINTS=[
-  {id:'SCEL',n:'SCEL',lat:-33.45,lon:-70.66,r:250},
-  {id:'COSTA',n:'COSTA',lat:-33.0,lon:-78.0,r:600},
-  {id:'CONCEPCION',n:'CONCEPCIÓN',lat:-36.8,lon:-73.1,r:300},
-  {id:'LA_SERENA',n:'LA SERENA',lat:-29.9,lon:-71.25,r:300},
-  {id:'SANTIAGO',n:'SANTIAGO',lat:-33.45,lon:-70.66,r:450}
-];
-const REAL_ROUTE_LOOKUPS_PER_LOAD=6;
-const _realRouteCache=new Map();
-function _realNextPoint(){
-  const p=REAL_LOAD_POINTS[_realLoadPoint%REAL_LOAD_POINTS.length];
-  _realLoadPoint=(_realLoadPoint+1)%REAL_LOAD_POINTS.length;
-  return p;
-}
-function _realPointUrl(p){return 'https://api.adsb.lol/v2/point/'+p.lat+'/'+p.lon+'/'+p.r;}
-function _realRoutePlace(p){
-  if(!p)return '';
-  const code=p.icao||p.iata||'';
-  const iata=p.iata&&p.iata!==code?'/'+p.iata:'';
-  const name=p.municipality||p.name||p.country||'';
-  return (code+iata+(name?' '+name:'')).trim();
-}
-function _realRouteText(fr){
-  if(!fr)return '';
-  const o=_realRoutePlace(fr.origin),d=_realRoutePlace(fr.destination);
-  return o&&d?o+' → '+d:'';
-}
-async function _realFetchRoute(callsign){
-  const cs=String(callsign||'').trim().toUpperCase();
-  if(!cs)return null;
-  if(_realRouteCache.has(cs))return _realRouteCache.get(cs);
-  let fr=null;
-  try{
-    const url='https://r.jina.ai/https://api.adsbdb.com/v0/callsign/'+encodeURIComponent(cs);
-    const ctrl=new AbortController();const tid=setTimeout(()=>ctrl.abort(),12000);
-    const r=await fetch(url,{signal:ctrl.signal,mode:'cors',credentials:'omit'});clearTimeout(tid);
-    if(r.ok){
-      const j=_parseAdsbText(await r.text());
-      const rf=j&&j.response&&j.response.flightroute;
-      if(rf)fr={origin:rf.origin||null,destination:rf.destination||null,airline:rf.airline||null,raw:rf};
-    }
-  }catch(e){}
-  _realRouteCache.set(cs,fr);
-  if(fr)console.log('[REAL] RUTA '+cs+' → '+_realRouteText(fr));
-  else console.log('[REAL] RUTA '+cs+' sin datos de ruta');
-  return fr;
-}
-/** Tipo de aeronave: usa el dato Mode S si viene; si no, infiere de la categoría. */
-function _realAcType(l){
-  const t=String(l.tipo||'').trim().toUpperCase();
-  if(t)return t;
-  const c=String(l.category||'').toUpperCase();
-  if(/A4|H/.test(c))return 'B77W';
-  if(/A3/.test(c))return 'A321';
-  if(/A2/.test(c))return 'B738';
-  if(/A1/.test(c))return 'C172';
-  if(/A5|R/.test(c))return 'EC35';
-  return 'B738';
-}
-/** STAR del ejercicio REAL por zona geográfica respecto de SCEL:
- *  - sur de SCEL (y < 0)                         → EROLO8A
- *  - norte de SCEL y este de UGOLA (UMKAL/UGOLA) → UMKAL7C
- *  - norte de SCEL y oeste de UGOLA (SIMOK/UGOLA)→ SIMOK7B
- *  Las coordenadas x/y están en NM desde el ARP SCEL, igual que WPT.
- */
-function _realStarFor(x,y,hdg){
-  const G=WPT.UGOLA||{x:-1.28,y:28.50};
-  let key;
-  if(y<0)key='EROLO8A_17L';
-  else if(x>=G.x)key='UMKAL7C_17L';
-  else key='SIMOK7B_17L';
-  return findStarKey(key);
-}
-/** Captura Mode S UNA VEZ desde la web pública — sin servidor local ni servir.bat. */
-async function fetchRealModeS(point,fast){
-  const pt=point||REAL_LOAD_POINTS[0];
-  const attempts=fast?['jina','direct']:null;
-  const tmo=fast?9000:20000;
-  liveStatus='CONNECTING';liveSource='MODE-S-WEB';
-  liveDebug.calls++;
-  liveMap.clear();liveHistory.clear();_cache.clear();_banMap.clear();liveAircraft=[];
-  const merged=new Map();
-  const addAds=list=>{
-    (list||[]).forEach(ac=>{
-      const n=_normAC(ac);
-      if(n.hex&&n.lat!=null&&n.lon!=null&&!merged.has(n.hex))merged.set(n.hex,n);
-    });
-  };
-  // 1) Una sola petición principal sobre el punto solicitado — jina.ai primero.
-  addAds(await _tryFetchADSB(_realPointUrl(pt),'real-'+pt.id,tmo,attempts));
-  // 2) Solo si no hay tráfico, ampliar hacia la costa.
-  if(merged.size===0&&pt.id!=='COSTA'){
-    addAds(await _tryFetchADSB(_realPointUrl(REAL_LOAD_POINTS[1]),'real-COSTA',tmo,attempts));
-  }
-  // 2b) adsb.fi: complemento 250 NM centro/norte/sur. Solo en captura inicial.
-  if(!fast){
-    const fiAttempts=['https://api.cors.lol/?url=','jina','direct'];
-    addAds(await _tryFetchADSB(_adsbfiUrl(ADSBFI_POINTS[0]),'real-fi-SCEL',12000,fiAttempts));
-    if(merged.size===0){
-      for(let i=1;i<ADSBFI_POINTS.length;i++){
-        addAds(await _tryFetchADSB(_adsbfiUrl(ADSBFI_POINTS[i]),'real-fi-'+ADSBFI_POINTS[i].n,12000,fiAttempts));
-        if(merged.size>0)break;
-      }
-    }
-  }
-  // 3) Último recurso: OpenSky (rectángulo Chile central). Solo en la captura inicial.
-  if(merged.size===0&&!fast){
-    const osUrl='https://opensky-network.org/api/states/all?lamin=-35&lamax=-32&lomin=-72&lomax=-69';
-    const states=await _tryFetchADSB(osUrl,'real-opensky',20000);
-    states.forEach(sv=>{
-      if(!Array.isArray(sv)||sv.length<11)return;
-      const ac={hex:(sv[0]||'').toLowerCase(),flight:(sv[1]||'').trim(),
-        lat:sv[6],lon:sv[5],alt_baro:sv[7]||0,gs:sv[9]||0,track:sv[10]||0,
-        squawk:sv[14]||'',r:'',t:''};
-      addAds([ac]);
-    });
-  }
-  const now=Date.now();
-  merged.forEach(ac=>{
-    const p=ll2xy(ac.lat,ac.lon);
-    if(Math.hypot(p.x,p.y)<800){
-      liveMap.set(ac.hex,Object.assign({},ac,{
-        x:p.x,y:p.y,cs:ac.cs||ac.hex.toUpperCase(),hex:ac.hex,
-        alt:ac.alt||0,hdg:ac.hdg||0,spd:ac.spd||0,
-        squawk:ac.squawk||'',tipo:ac.tipo||'',lastUpdate:now,lblX:24,lblY:-42
-      }));
-    }
-  });
-  liveAircraft=Array.from(liveMap.values());
-  liveStatus=liveAircraft.length?'OK':'EMPTY';
-  const badge=document.getElementById('liveBadge');if(badge)badge.style.display='none';
-  forceRedraw();
-  console.log('[REAL] MODE-S-WEB → '+liveAircraft.length+' aircraft (sin servidor)');
-  return liveAircraft.length;
-}
-/** Captura Mode S UNA VEZ y convierte cada vuelo en tráfico simulado completo. */
-async function startRealExercise(){
-  if(_realBusy)return;_realBusy=true;
-  const lab=document.getElementById('loadAdsbBtn');if(lab){lab.disabled=true;lab.textContent='CARGANDO…';}
-  try{
-    if(liveEnabled)toggleLive();
-    liveDebug.calls=0;liveDebug.ok=0;liveDebug.fail=0;liveDebug.cacheHits=0;liveDebug.lastLog=0;
-    sysLog('REAL · MODE S · detectando tráfico (una sola vez, sin servidor)…');
-    await fetchRealModeS();
-    _realLoadPoint=1; // el siguiente LOAD ADSB buscará otro punto
-    const snapshot=liveAircraft.slice();
-    // Cortar cualquier refresco LIVE: el ejercicio ya NO se actualiza del exterior.
-    if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
-    liveEnabled=false;liveAircraft=[];liveMap.clear();liveHistory.clear();_banMap.clear();_cache.clear();
-    const badge=document.getElementById('liveBadge');if(badge)badge.style.display='none';
-    const lb=document.getElementById('liveBtn');if(lb){lb.classList.remove('on');lb.classList.add('off');}
-    if(!snapshot.length){
-      sysLog('REAL · MODE S · sin tráfico detectado — el ejercicio no se inició');
-      alert('REAL: no se detectó tráfico Mode S. Revisa la conexión a internet y vuelve a intentar (no necesita servidor).');
-      return;
-    }
-    const now=new Date();
-    const hhmm=String(now.getUTCHours()).padStart(2,'0')+':'+String(now.getUTCMinutes()).padStart(2,'0');
-    setSimClockHHMM(hhmm);setSimSpeed(1);
-    aircraft=[];selected=-1;_liveSelected=-1;
-    const used=new Set(),flights=[];let routeLookups=0;
-    for(const l of snapshot){
-      const alt=Number(l.alt)||0;if(alt<1500)continue;
-      const hex=String(l.hex||'').toLowerCase();if(!hex)continue;
-      let cs=String(l.cs||hex.toUpperCase()).trim().toUpperCase().replace(/\s+/g,'');
-      if(!cs)cs=hex.toUpperCase()||'REAL';
-      if(used.has(cs))cs=cs+'-'+hex.slice(-4).toUpperCase();
-      used.add(cs);
-      const starKey=_realStarFor(l.x,l.y,l.hdg||0);
-      if(!starKey||!STARS[starKey])continue;
-      const gs=Math.max(120,Number(l.spd)||240);
-      const a=mkAC(cs,l.x,l.y,l.hdg||0,gs,alt,'arr');
-      a.acType=_realAcType(l);a.wtc=parseWtc(a.acType);a.perf=AC_PERF[a.acType]||AC_PERF._;
-      a.ssr=/^\d{4}$/.test(l.squawk||'')?l.squawk:genSsr();
-      a.hex=hex;a.realCaptured=true;a.adsb=Object.assign({},l);a.adsbLastUpdate=Date.now();
-      a.starName=starKey;a.route=STARS[starKey].slice();a.routeIdx=0;a.vectored=false;
-      a.cfl=Math.round(alt/100);a.assignedFL=a.cfl;a.selAlt=alt;a.tAlt=alt;
-      a.reqFL=a.cfl;a.entryTime=hhmm;
-      a.spd=gs;a.gspd=gs;a.tSpd=gs;a.ias=Math.round(tasToIas(gs,alt));
-      if(routeLookups<REAL_ROUTE_LOOKUPS_PER_LOAD&&!/^[0-9A-F]{6}$/.test(cs)){
-        routeLookups++;const fr=await _realFetchRoute(cs);
-        if(fr){a.adsbRoute=fr;a.routeText=_realRouteText(fr);}
-      }
-      aircraft.push(a);
-      flights.push({time:hhmm,callsign:cs,tipo:a.acType,starKey:starKey,alt:alt,spawned:true,hex:hex});
-    }
-    scenarioState={name:'REAL · MODE S '+hhmm,flights:flights,spawned:flights.length,total:flights.length,doneLogged:true};
-    updateScenarioBar();
-    const tb=document.getElementById('tb-count');if(tb)tb.textContent=aircraft.length;
-    forceRedraw();
-    sysLog('REAL · MODE S · '+aircraft.length+' vuelos capturados una sola vez SIN SERVIDOR · '+hhmm+'Z · STAR por zona: sur→EROLO8A · UMKAL/UGOLA→UMKAL7C · SIMOK/UGOLA→SIMOK7B · ATC toma el control');
-  }catch(e){
-    console.error('[REAL]',e);sysLog('REAL · MODE S · error: '+e.message);
-  }finally{
-    _realBusy=false;
-    const lab=document.getElementById('loadAdsbBtn');if(lab){lab.disabled=false;lab.textContent='LOAD ADSB';}
-  }
-}
-/** Carga MÁS vuelos ADS-B en modo REAL sin reiniciar la simulación ni repetir vuelos. */
-async function loadMoreAdsb(){
-  if(!realMode){sysLog('LOAD ADSB disponible solo en modo REAL');return;}
-  if(_realBusy){sysLog('LOAD ADSB: hay una carga en curso');return;}
-  _realBusy=true;
-  const btn=document.getElementById('loadAdsbBtn');
-  if(btn){btn.disabled=true;btn.textContent='CARGANDO…';}
-  try{
-    const pt=_realNextPoint();
-    sysLog('LOAD ADSB · buscando más vuelos en '+pt.n+' (sin repetir ni reiniciar ATC)…');
-    await fetchRealModeS(pt,true);
-    const snapshot=liveAircraft.slice();
-    liveEnabled=false;liveAircraft=[];liveMap.clear();liveHistory.clear();_banMap.clear();_cache.clear();
-    liveStatus='OFF';liveSource='';
-    const badge=document.getElementById('liveBadge');if(badge)badge.style.display='none';
-    const lb=document.getElementById('liveBtn');if(lb){lb.classList.remove('on');lb.classList.add('off');}
-    if(!snapshot.length){
-      sysLog('LOAD ADSB · '+pt.n+' · sin tráfico detectado — la simulación sigue igual');
-      console.log('[REAL] LOAD ADSB '+pt.n+' → sin tráfico');
-      forceRedraw();updateSB();return;
-    }
-    if(!scenarioState)scenarioState={name:'REAL · ADSB '+getCurrentTimeHHMM(),flights:[],spawned:0,total:0,doneLogged:true};
-    const byHex=new Map(),byCs=new Map();
-    aircraft.forEach(function(a){
-      if(a&&a.hex)byHex.set(String(a.hex).toLowerCase(),a);
-      if(a&&a.id)byCs.set(String(a.id).toUpperCase(),a);
-    });
-    let added=0,updated=0,routeLookups=0;
-    for(const l of snapshot){
-      const alt=Number(l.alt)||0;if(alt<1500)continue;
-      const hex=String(l.hex||'').toLowerCase();if(!hex)continue;
-      const cs=String(l.cs||hex.toUpperCase()).trim().toUpperCase().replace(/\s+/g,'')||hex.toUpperCase();
-      let a=byHex.get(hex)||byCs.get(cs);
-      if(a){
-        a.adsb=Object.assign({},a.adsb||{},l);
-        a.adsbLastUpdate=Date.now();
-        if(!a.routeText&&routeLookups<REAL_ROUTE_LOOKUPS_PER_LOAD&&!/^[0-9A-F]{6}$/.test(cs)){
-          routeLookups++;const fr=await _realFetchRoute(cs);
-          if(fr){a.adsbRoute=fr;a.routeText=_realRouteText(fr);}
-        }
-        updated++;continue;
-      }
-      const starKey=_realStarFor(l.x,l.y,l.hdg||0);
-      if(!starKey||!STARS[starKey])continue;
-      const gs=Math.max(120,Number(l.spd)||240);
-      const na=mkAC(cs,l.x,l.y,l.hdg||0,gs,alt,'arr');
-      na.acType=_realAcType(l);na.wtc=parseWtc(na.acType);na.perf=AC_PERF[na.acType]||AC_PERF._;
-      na.ssr=/^\d{4}$/.test(l.squawk||'')?l.squawk:genSsr();
-      na.hex=hex;na.realCaptured=true;na.adsb=Object.assign({},l);na.adsbLastUpdate=Date.now();
-      na.starName=starKey;na.route=STARS[starKey].slice();na.routeIdx=0;na.vectored=false;
-      na.cfl=Math.round(alt/100);na.assignedFL=na.cfl;na.selAlt=alt;na.tAlt=alt;na.reqFL=na.cfl;
-      na.entryTime=getCurrentTimeHHMM();
-      na.spd=gs;na.gspd=gs;na.tSpd=gs;na.ias=Math.round(tasToIas(gs,alt));
-      if(routeLookups<REAL_ROUTE_LOOKUPS_PER_LOAD&&!/^[0-9A-F]{6}$/.test(cs)){
-        routeLookups++;const fr=await _realFetchRoute(cs);
-        if(fr){na.adsbRoute=fr;na.routeText=_realRouteText(fr);}
-      }
-      aircraft.push(na);byHex.set(hex,na);byCs.set(cs,na);
-      scenarioState.flights.push({time:na.entryTime,callsign:cs,tipo:na.acType,starKey:starKey,alt:alt,spawned:true,hex:hex});
-      scenarioState.total=scenarioState.flights.length;scenarioState.spawned=scenarioState.total;scenarioState.doneLogged=true;
-      added++;
-    }
-    updateScenarioBar();
-    const tb=document.getElementById('tb-count');if(tb)tb.textContent=aircraft.filter(function(x){return !x.landed;}).length;
-    forceRedraw();updateSB();
-    if(document.getElementById('planPopup')?.style.display==='block')renderPlanPopup();
-    sysLog('LOAD ADSB · '+pt.n+' · '+added+' nuevos vuelos · '+updated+' actualizados · ATC continúa sin reinicio');
-    console.log('[REAL] LOAD ADSB '+pt.n+' → +'+added+' nuevos / '+updated+' actualizados / '+aircraft.length+' total');
-  }catch(e){
-    console.error('[REAL] LOAD ADSB',e);sysLog('LOAD ADSB · error: '+e.message);
-  }finally{
-    _realBusy=false;
-    if(btn){btn.disabled=false;btn.textContent='LOAD ADSB';}
-  }
-}
 // ─── Draw LIVE aircraft ───
 function drawLiveAircraft(){
   if(!liveEnabled)return;
@@ -10211,7 +8878,7 @@ function toggleLive(){
     liveDebug.calls=0;liveDebug.ok=0;liveDebug.fail=0;liveDebug.cacheHits=0;liveDebug.lastLog=0;
     if(!LIVE_PROXY){
       liveStatus='NO-PROXY';
-      sysLog('LIVE ADS-B: activado SIN SERVIDOR — usando cors.lol + adsb.lol + OpenSky');
+      sysLog('LIVE ADS-B: activado SIN SERVIDOR — usando CORS proxies públicos (adsb.lol + OpenSky)');
       console.warn('[LIVE] ═══ SIN SERVIDOR ═══ usando CORS proxies públicos');
     }else{
       liveStatus='CONNECTING';
@@ -10249,9 +8916,7 @@ function blipAt(x,y,thresh){
   });
   return best;
 }
-function lblAt(x,y,pad){
-  // pad>0 amplía el área táctil sin mover la etiqueta dibujada
-  pad=Number(pad)||0;
+function lblAt(x,y){
   // Must match drawAC() draw order: southmost (lower y) last = on top
   const order=[...aircraft.keys()].filter(i=>!aircraft[i].landed).sort((a,b)=>aircraft[a].y-aircraft[b].y);
   for(let oi=order.length-1;oi>=0;oi--){
@@ -10260,7 +8925,7 @@ function lblAt(x,y,pad){
     // MUST match drawLabel() exactly: F0=14, F1=11, all bold
     const F0=14*DPR*labelScale,F1=11*DPR*labelScale,LH=F1*0.92,PAD=2.5*DPR*labelScale,BAR=F0*0.95;
     const lbx=pos.x+a.lblX*DPR, lby=pos.y+a.lblY*DPR;
-    const bx=lbx-pad, by=lby-BAR*0.5-pad;
+    const bx=lbx, by=lby-BAR*0.5;
     // Measure approximate label width to match drawLabel's boxW
     ctx.font=`bold ${F0}px Share Tech Mono,monospace`;
     const callsign=a.id||'';
@@ -10277,12 +8942,11 @@ function lblAt(x,y,pad){
     const boxW=Math.max(w0,w1,w2,w3,wSid,wTxt,(a.opcode?ctx.measureText(a.opcode).width+30*DPR:0))+PAD*2.4;
     const extraRows=((a.opcode||a.txt)?1:0)+(_sid?1:0);
     const boxH=BAR+LH*(3+extraRows)+PAD;
-    if(x>=bx&&x<=bx+boxW+pad*2&&y>=by&&y<=by+boxH+pad*2)return i;
+    if(x>=bx&&x<=bx+boxW&&y>=by&&y<=by+boxH)return i;
   }return -1;
 }
 // LIVE label hit test — match drawLiveAircraft label box
-function liveLblAt(x,y,pad){
-  pad=Number(pad)||0;
+function liveLblAt(x,y){
   if(!liveEnabled||!liveAircraft.length)return-1;
   const F0=12*DPR, F1=12*DPR, LH=F1*1.05, PAD=3*DPR, BAR=F0*0.95;
   const FONT='JetBrains Mono,Share Tech Mono,monospace';
@@ -10297,158 +8961,15 @@ function liveLblAt(x,y,pad){
     const w2=ctx.measureText(a.tipo||'').width;
     const boxW=Math.max(w0,w1,w2)+PAD*2.4;
     const boxH=BAR+LH*2+PAD;
-    const bx=lblX-2*DPR-pad, by=lblY-BAR*0.5-pad;
-    if(x>=bx&&x<=bx+boxW+pad*2&&y>=by&&y<=by+boxH+pad*2)return i;
-  }return -1;
-}
-function _touchLabelPad(){return 12*DPR*Math.max(1,_touchBoost);}
-// Calibración táctil (corrige offset/escala en tablets con zoom/DPR raro)
-const TOUCHCAL_KEY='scel_touch_cal_v1';
-const TOUCHCAL_SKIP_KEY='scel_touch_cal_skip_v1';
-let _touchCal={dx:0,dy:0,sx:1,sy:1,ok:false,ts:0};
-let _touchCalSkipUntil=0,_tcHadOk=false;
-let _touchSeenAt=0;          // última vez que el navegador entregó un touchstart real
-let _touchMissCount=0;       // toques sin objetivo (para autocomprobación)
-let _tcPoints=[],_tcTargets=[],_tcStage=null;
-function _loadTouchCal(){
-  try{
-    const raw=localStorage.getItem(TOUCHCAL_KEY);
-    if(!raw)return;
-    const o=JSON.parse(raw);
-    if(o&&Number.isFinite(o.dx)&&Number.isFinite(o.dy)){
-      _touchCal={dx:+o.dx||0,dy:+o.dy||0,sx:+o.sx||1,sy:+o.sy||1,ok:!!o.ok,ts:+o.ts||0};
-    }
-  }catch(e){}
-}
-function _saveTouchCal(){try{localStorage.setItem(TOUCHCAL_KEY,JSON.stringify(_touchCal));}catch(e){}}
-function _resetTouchCal(){_touchCal={dx:0,dy:0,sx:1,sy:1,ok:false,ts:Date.now()};_saveTouchCal();}
-_loadTouchCal();
-try{_touchCalSkipUntil=Number(localStorage.getItem(TOUCHCAL_SKIP_KEY)||0)||0;}catch(e){}
-function _isTouchEvent(e){
-  return !!(e&&(e.changedTouches||e.touches||e.pointerType==='touch'||e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents));
-}
-function _rawCanvasXY(clientX,clientY){
-  let rect=RC.getBoundingClientRect();
-  // Si el canvas aún no tiene layout (selector de dispositivo visible),
-  // usa el viewport como referencia: #app es fixed inset:0.
-  if(rect.width<2||rect.height<2){
-    rect={left:0,top:0,width:window.innerWidth||1,height:window.innerHeight||1};
-  }
-  // Mapea coordenadas CSS -> píxeles reales del canvas. Usar width/rect.width
-  // (no DPR fijo) absorbe zoom de navegador, visualViewport y escalado de GPU.
-  const sx=RC.width/(rect.width||1);
-  const sy=RC.height/(rect.height||1);
-  return{x:(clientX-rect.left)*sx,y:(clientY-rect.top)*sy};
+    const bx=lblX-2*DPR, by=lblY-BAR*0.5;
+    if(x>=bx&&x<=bx+boxW&&y>=by&&y<=by+boxH)return i;
+  }return-1;
 }
 function canvasXY(e){
-  const t=(e.changedTouches&&e.changedTouches[0])||(e.touches&&e.touches[0])||e;
-  let p=_rawCanvasXY(t.clientX,t.clientY);
-  // La calibración se aplica SOLO a entradas táctiles; el mouse conserva la
-  // correspondencia 1:1 de siempre.
-  if(_isTouchEvent(e)&&_touchCal.ok){
-    p={x:(p.x-_touchCal.dx)*(_touchCal.sx||1),
-       y:(p.y-_touchCal.dy)*(_touchCal.sy||1)};
-  }
-  return p;
-}
-function _touchCapable(){
-  return (navigator.maxTouchPoints||0)>0 || ('ontouchstart' in window);
-}
-function _touchCalIsStale(){
-  if(_touchCalSkipUntil>Date.now())return false;
-  const maxAge=45*24*60*60*1000; // 45 días
-  return !_touchCal.ok || (Date.now()-(_touchCal.ts||0))>maxAge;
-}
-function _tcSetMsg(t){const el=document.getElementById('tcMsg');if(el)el.textContent=t;}
-function _tcPlaceTargets(){
-  const stage=document.getElementById('tcStage');
-  if(!stage)return;
-  _tcStage=stage;
-  _tcTargets=[...stage.querySelectorAll('.tc-target')];
-  const pos=[[0.22,0.28],[0.78,0.72]];
-  _tcTargets.forEach((el,i)=>{
-    el.style.left=(pos[i][0]*100)+'%';
-    el.style.top=(pos[i][1]*100)+'%';
-    el.classList.remove('done');
-    el.textContent=String(i+1);
-  });
-}
-function _tcTargetCenter(el){
-  const r=el.getBoundingClientRect();
-  return{x:r.left+r.width/2,y:r.top+r.height/2};
-}
-function _tcRecordPoint(clientX,clientY,el){
-  const idx=Number(el.dataset.i);
-  if(_tcPoints.some(p=>p.i===idx))return;
-  const c=_tcTargetCenter(el);
-  const raw=_rawCanvasXY(clientX,clientY);
-  const exp=_rawCanvasXY(c.x,c.y);
-  _tcPoints.push({i:idx,raw,exp});
-  el.classList.add('done');
-  _tcSetMsg('Punto '+(idx+1)+' registrado. '+( _tcPoints.length<2?'Toca el otro círculo.':'Calculando…'));
-  if(_tcPoints.length>=2)_tcFinishCal();
-}
-function _tcFinishCal(){
-  const a=_tcPoints.find(p=>p.i===0),b=_tcPoints.find(p=>p.i===1);
-  if(!a||!b){_tcSetMsg('Faltan puntos. Reinicia la calibración.');return;}
-  const ex=b.exp.x-a.exp.x, ey=b.exp.y-a.exp.y;
-  const rx=b.raw.x-a.raw.x, ry=b.raw.y-a.raw.y;
-  if(Math.abs(ex)<30||Math.abs(ey)<30){_tcSetMsg('No se pudo medir. Reinicia y toca los centros.');return;}
-  const sx=rx/ex, sy=ry/ey;
-  if(!isFinite(sx)||!isFinite(sy)||sx<0.55||sx>1.8||sy<0.55||sy>1.8){
-    _tcSetMsg('Calibración fuera de rango. Reinicia y toca los centros con precisión.');
-    return;
-  }
-  const dx=a.raw.x-a.exp.x/sx;
-  const dy=a.raw.y-a.exp.y/sy;
-  _touchCal={dx,dy,sx,sy,ok:true,ts:Date.now()};
-  _saveTouchCal();
-  _tcSetMsg('✓ Calibración aplicada · escala '+sx.toFixed(2)+'× / '+sy.toFixed(2)+'×');
-  try{sysLog('TÁCTIL · calibrado · escala '+sx.toFixed(2)+'× / '+sy.toFixed(2)+'×');}catch(e){}
-  setTimeout(()=>closeTouchCal(),850);
-}
-function closeTouchCal(){
-  const cal=document.getElementById('touchCal');
-  if(cal){cal.style.display='none';cal.setAttribute('aria-hidden','true');}
-  // Si se omite sin calibrar, no volver a abrir automáticamente por 24 h.
-  if(!_tcHadOk&&!_touchCal.ok){
-    _touchCalSkipUntil=Date.now()+24*60*60*1000;
-    try{localStorage.setItem(TOUCHCAL_SKIP_KEY,String(_touchCalSkipUntil));}catch(e){}
-  }
-  _tcPoints=[];forceRedraw();
-}
-function startTouchCal(showAnyway){
-  const cal=document.getElementById('touchCal');
-  if(!cal)return;
-  _tcHadOk=_touchCal.ok;
-  // Al calibrar desde el selector de dispositivo el canvas aún está oculto;
-  // _rawCanvasXY usa el viewport como respaldo para que la medición sea válida.
-  _tcPoints=[];_tcPlaceTargets();
-  _tcSetMsg('Toca con el dedo el centro de cada círculo (2 puntos).');
-  cal.style.display='flex';cal.setAttribute('aria-hidden','false');
-  requestAnimationFrame(()=>{_tcPlaceTargets();});
-  try{sysLog(showAnyway?'TÁCTIL · calibración manual · toca los 2 círculos':'TÁCTIL · autocalibración · toca los 2 círculos');}catch(e){}
-}
-function _tcBind(){
-  const stage=document.getElementById('tcStage');
-  if(!stage||stage.dataset.bound)return;
-  stage.dataset.bound='1';
-  const handler=e=>{
-    const el=e.target.closest&&e.target.closest('.tc-target');
-    if(!el)return;
-    e.preventDefault();e.stopPropagation();
-    const t=(e.changedTouches&&e.changedTouches[0])||e;
-    _tcRecordPoint(t.clientX,t.clientY,el);
-  };
-  if('onpointerdown' in window)stage.addEventListener('pointerdown',handler,{passive:false});
-  else stage.addEventListener('touchstart',handler,{passive:false});
-}
-_tcBind();
-function _autoTouchCal(){
-  if(!_touchCapable())return;
-  if(_touchCalIsStale()){
-    setTimeout(()=>startTouchCal(false),650);
-  }
+  const rect=RC.getBoundingClientRect();
+  const cx=e.changedTouches?e.changedTouches[0].clientX:e.clientX;
+  const cy=e.changedTouches?e.changedTouches[0].clientY:e.clientY;
+  return{x:(cx-rect.left)*DPR,y:(cy-rect.top)*DPR};
 }
 
 // ════════════════════════════════════════════════════
@@ -10604,30 +9125,26 @@ RC.addEventListener('wheel',e=>{e.preventDefault();
   updateRangeLabel();forceRedraw();},{passive:false});
 
 // Touch
-// Marca que el navegador SÍ está entregando eventos táctiles reales.
-RC.addEventListener('touchstart',()=>{_touchSeenAt=performance.now();},{capture:true,passive:true});
 RC.addEventListener('touchstart',e=>{e.preventDefault();
   if(e.touches.length>=2){
     // Don't enter pinch mode immediately — could be a two-finger tap
-    _twoTouchActive=true;_isPinching=false;_dragging=-1;_liveDragging=-1;_tapBlipIdx=-1;
+    _twoTouchActive=true;_isPinching=false;_dragging=-1;_tapBlipIdx=-1;
     _pinchDist0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
       e.touches[0].clientY-e.touches[1].clientY);_pinchScale0=currentScale;
     // Average position for tap detection
     _twoTouchPos={x:(e.touches[0].clientX+e.touches[1].clientX)/2,y:(e.touches[0].clientY+e.touches[1].clientY)/2};
     return;
   }
-  _twoTouchActive=false;_isPinching=false;_tapMoved=false;_dragging=-1;_liveDragging=-1;_tapBlipIdx=-1;
-  const{x,y}=canvasXY(e);_tapSX=x;_tapSY=y;
+  _twoTouchActive=false;_isPinching=false;_tapMoved=false;const{x,y}=canvasXY(e);_tapSX=x;_tapSY=y;
   if(centerPickMode){applyCenter(x,y);return;}
-  // Mismo orden que el mouse: etiqueta LIVE → etiqueta simulada → símbolo radar.
-  const pad=_touchLabelPad();
+  // LIVE label drag (touch)
   if(liveEnabled){
-    const lli=liveLblAt(x,y,pad);
+    const lli=liveLblAt(x,y);
     if(lli>=0){_liveDragging=lli;const p=acXY(liveAircraft[lli]);_liveDragOX=x-(p.x+liveAircraft[lli].lblX*DPR);_liveDragOY=y-(p.y+liveAircraft[lli].lblY*DPR);return;}
   }
-  const li=lblAt(x,y,pad);
+  const li=lblAt(x,y);
   if(li>=0){_dragging=li;const p=acXY(aircraft[li]);_dragOX=x-(p.x+aircraft[li].lblX*DPR);_dragOY=y-(p.y+aircraft[li].lblY*DPR);return;}
-  _tapBlipIdx=blipAt(x,y,40*DPR*_touchBoost);},{passive:false});
+  _tapBlipIdx=blipAt(x,y,40*DPR);},{passive:false});
 RC.addEventListener('touchmove',e=>{e.preventDefault();
   if(e.touches.length>=2){
     const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
@@ -10640,7 +9157,7 @@ RC.addEventListener('touchmove',e=>{e.preventDefault();
     return;
   }
   if(_isPinching&&e.touches.length<2){_isPinching=false;return;}
-  const{x,y}=canvasXY(e);if(Math.hypot(x-_tapSX,y-_tapSY)>7*DPR*_touchBoost)_tapMoved=true;
+  const{x,y}=canvasXY(e);if(Math.hypot(x-_tapSX,y-_tapSY)>7*DPR)_tapMoved=true;
   // LIVE label drag (touch move)
   if(_liveDragging>=0){const p=acXY(liveAircraft[_liveDragging]);liveAircraft[_liveDragging].lblX=(x-_liveDragOX-p.x)/DPR;liveAircraft[_liveDragging].lblY=(y-_liveDragOY-p.y)/DPR;forceRedraw();}
   if(_dragging>=0){const p=acXY(aircraft[_dragging]);aircraft[_dragging].lblX=(x-_dragOX-p.x)/DPR;aircraft[_dragging].lblY=(y-_dragOY-p.y)/DPR;forceRedraw();}},{passive:false});
@@ -10648,17 +9165,16 @@ RC.addEventListener('touchend',e=>{e.preventDefault();
   // Two-finger tap?
   if(_twoTouchActive && !_isPinching){
     _twoTouchActive=false;
-    const tp=canvasXY({clientX:_twoTouchPos.x,clientY:_twoTouchPos.y,pointerType:'touch'});
-    const tx=tp.x,ty=tp.y;
-    const pad=_touchLabelPad();
-    const li=lblAt(tx,ty,pad);
+    const rect=RC.getBoundingClientRect();
+    const tx=(_twoTouchPos.x-rect.left)*DPR,ty=(_twoTouchPos.y-rect.top)*DPR;
+    const li=lblAt(tx,ty);
     if(li>=0){showHoldCtx(li,_twoTouchPos.x,_twoTouchPos.y);return;}
     if(liveEnabled){
-      const lli=liveLblAt(tx,ty,pad);
+      const lli=liveLblAt(tx,ty);
       if(lli>=0){showLiveCtx(lli,_twoTouchPos.x,_twoTouchPos.y);return;}
     }
     // Two-finger tap on blip → RBL start
-    const bi=blipAt(tx,ty,40*DPR*_touchBoost);
+    const bi=blipAt(tx,ty,40*DPR);
     if(bi>=0&&bi<aircraft.length&&!aircraft[bi].landed){
       if(_pendingRbl===bi){_pendingRbl=-1;_rblCursor=null;sysLog('RBL cancelado');}
       else{_pendingRbl=bi;_rblCursor=null;sysLog('RBL: '+aircraft[bi].id+' → toca otro BLIP para completar');}
@@ -10667,14 +9183,14 @@ RC.addEventListener('touchend',e=>{e.preventDefault();
     }
     return;
   }
-  if(_isPinching){_isPinching=false;_twoTouchActive=false;_dragging=-1;_liveDragging=-1;_tapBlipIdx=-1;return;}
-  const wasDrag=(_dragging>=0||_liveDragging>=0);_dragging=-1;_liveDragging=-1;
+  if(_isPinching){_isPinching=false;_twoTouchActive=false;_dragging=-1;_tapBlipIdx=-1;return;}
+  const wasDrag=_dragging>=0;_dragging=-1;
   if(wasDrag&&_tapMoved){_tapBlipIdx=-1;return;}if(_tapMoved){_tapBlipIdx=-1;return;}
   // Pending RBL completion with tap
   if(_pendingRbl>=0){
     if(_tapBlipIdx>=0&&_tapBlipIdx<aircraft.length){tryCompleteRbl(_tapBlipIdx);_tapBlipIdx=-1;return;}
     const{x,y}=canvasXY(e);
-    const bi=blipAt(x,y,40*DPR*_touchBoost);if(bi>=0){tryCompleteRbl(bi);return;}
+    const bi=blipAt(x,y,40*DPR);if(bi>=0){tryCompleteRbl(bi);return;}
     // Tap on map → persistent RBL from aircraft to this point
     createRblMapPt(_pendingRbl,screenToNM(x,y));
     _pendingRbl=-1;_rblCursor=null;
@@ -10682,50 +9198,10 @@ RC.addEventListener('touchend',e=>{e.preventDefault();
   }
   if(_tapBlipIdx>=0){selectAC(_tapBlipIdx);_tapBlipIdx=-1;return;}
   _tapBlipIdx=-1;const{x,y}=canvasXY(e);
-  const li=lblAt(x,y,_touchLabelPad());if(li>=0){selectAC(li);return;}
-  const bi=blipAt(x,y,40*DPR*_touchBoost);if(bi>=0){selectAC(bi);return;}
-  // Autocomprobación: si el usuario toca 3 veces y no engancha ningún blip/
-  // etiqueta, probablemente el mapeo táctil está desviado. Abrir calibración.
-  if(!_touchCal.ok&&_touchCapable()){
-    _touchMissCount++;
-    if(_touchMissCount>=3){_touchMissCount=0;setTimeout(()=>startTouchCal(false),180);}
-  }
+  const li=lblAt(x,y);if(li>=0){selectAC(li);return;}
+  const bi=blipAt(x,y,40*DPR);if(bi>=0){selectAC(bi);return;}
   deselectLive();
   deselect();},{passive:false});
-// La tablet puede cancelar el gesto (llamada, notificación, cambio de app):
-// limpiar todos los estados para que la próxima pulsación no arrastre una etiqueta fantasma.
-RC.addEventListener('touchcancel',e=>{e.preventDefault();
-  _dragging=-1;_liveDragging=-1;_tapBlipIdx=-1;_twoTouchActive=false;_isPinching=false;
-  forceRedraw();},{passive:false});
-
-// Respaldo Pointer Events: algunos tablets/navegadores embebidos entregan
-// pointerdown/pointerup pero NO touchstart (o lo cancelan). Si en 350 ms no
-// hubo touch real, procesamos el toque como un tap normal.
-let _ptrTap=null;
-RC.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch')return;
-  _ptrTap={x:e.clientX,y:e.clientY,at:performance.now()};
-},{passive:true});
-RC.addEventListener('pointerup',e=>{
-  if(e.pointerType!=='touch'||!_ptrTap)return;
-  const st=_ptrTap;_ptrTap=null;
-  if(Math.hypot(e.clientX-st.x,e.clientY-st.y)>14)return;
-  const cx=e.clientX,cy=e.clientY;
-  setTimeout(()=>{
-    // Si el navegador sí entregó touchstart, el camino táctil ya lo resolvió.
-    if(_touchSeenAt>=st.at-40)return;
-    if(performance.now()-_touchSeenAt<600)return;
-    const{x,y}=canvasXY({clientX:cx,clientY:cy,pointerType:'touch'});
-    const pad=_touchLabelPad();
-    if(liveEnabled){
-      const lli=liveLblAt(x,y,pad);
-      if(lli>=0){selectAC(aircraft.length+lli);return;}
-    }
-    const li=lblAt(x,y,pad);if(li>=0){selectAC(li);return;}
-    const bi=blipAt(x,y,40*DPR*_touchBoost);if(bi>=0){selectAC(bi);return;}
-    deselectLive();deselect();
-  },350);
-},{passive:true});
 
 // Inline edit
 const inpEl=document.getElementById('inlineInput');let _editIdx=-1;
@@ -10910,32 +9386,8 @@ function _callsignCountry(id){
 const SPANISH_COUNTRIES=new Set([...LATAM_COUNTRIES,'ES']);
 // Excepciones: carriers con country LATAM pero que SIEMPRE hablan inglés (ej: TAM/BRA pilots en SCEL)
 const FORCE_EN_CARRIERS=new Set(['TAM','UAL','BAW','DAL','AAL']);
-// ── IDIOMA ELEGIDO EN FLIGHTS ────────────────────────────────────────
-// El generador permite forzar ESPAÑOL o ENGLISH por vuelo. El override
-// manda sobre la deducción por prefijo ICAO; sin override no cambia nada.
-function _speechLangMap(){
-  if(!window._speechLangOv)window._speechLangOv=Object.create(null);
-  return window._speechLangOv;
-}
-function _setSpeechLangOverride(callsign,lang){
-  const k=String(callsign||'').toUpperCase();if(!k)return;
-  const m=_speechLangMap();
-  if(lang==='es'||lang==='en')m[k]=lang;else delete m[k];
-}
-function _getSpeechLangOverride(id){
-  return _speechLangMap()[String(id||'').toUpperCase()]||'';
-}
 function _speechVoiceModeForId(id){
-  const ov=_getSpeechLangOverride(id);
   const icao=String(id||'').substring(0,3).toUpperCase();
-  if(ov==='en')return 'en';
-  if(ov==='es'){
-    const cs=_callsignCountry(id);
-    if(cs==='CL')return 'cl';
-    if(cs==='MX')return 'mx';
-    if(cs==='ES')return 'es';
-    return 'latam';
-  }
   if(FORCE_EN_CARRIERS.has(icao))return 'en';
   const c=_callsignCountry(id);
   if(c==='CL')return 'cl';
@@ -10945,8 +9397,6 @@ function _speechVoiceModeForId(id){
   return 'en';
 }
 function _speechLangForId(id){
-  const ov=_getSpeechLangOverride(id);
-  if(ov)return ov;
   const icao=String(id||'').substring(0,3).toUpperCase();
   if(FORCE_EN_CARRIERS.has(icao))return 'en';
   const c=_callsignCountry(id);
@@ -10979,38 +9429,14 @@ function _stableVoice(pool,key){
   _ttsVoiceCache[key]=v.voiceURI||((v.name||'')+'|'+v.lang);
   return v;
 }
-function _voiceGender(v){
-  const s=String((v&&v.name)||(v&&v.voiceURI)||'').toLowerCase();
-  if(/\b(female|woman|femen|femenino|mujer)\b/.test(s))return 'f';
-  if(/\b(male|man|mascul|masculino|hombre)\b/.test(s))return 'm';
-  if(/\b(catalina|aria|jenny|ana|marta|clara|sofia|soledad|elena|paula|carmen|lucia|natalia|samantha|alexa|eva|victoria|patricia|lorena|rosa|antonia|elvira|dalia|paulina|carla|renata|zira|hazel|susan|ava|emma|michelle|kimberly|monica|sara|nora|alicia|veronica|helena|isabel|julia|lola|celia|irene|zoe|maria|laura)\b/.test(s))return 'f';
-  if(/\b(lorenzo|guy|george|mark|david|jorge|pablo|carlos|javier|diego|andres|alejandro|rafael|fernando|ignacio|mateo|lucas|martin|daniel|alex|ryan|brian|kevin|steve|michael|robert|john|james|william|richard|thomas|peter|paul|jose|manuel|antonio|francisco|juan|pedro|luis|miguel|julio|alberto)\b/.test(s))return 'm';
-  return '';
-}
-function _nativeFemale(v){return _voiceGender(v)==='f';}
-// Género ALEATORIO por piloto, fijado la primera vez que habla y reutilizado
-// durante toda la simulación. La semilla es el callsign, no el mensaje.
-const _pilotGenderCache=Object.create(null);
-function _pilotGender(seed){
-  const k=String(seed||'').toUpperCase()||'DEFAULT';
-  if(_pilotGenderCache[k])return _pilotGenderCache[k];
-  const g=Math.random()<0.5?'f':'m';
-  _pilotGenderCache[k]=g;
-  console.log('[TTS-GENDER] '+k+' → '+(g==='f'?'MUJER':'HOMBRE'));
-  return g;
-}
-/** Voz estable del género ya asignado al piloto, dentro del pool permitido. */
-function _pickGenderVoice(pool,gender,key){
-  if(!pool||!pool.length)return null;
-  const ranked=_rankVoices(pool);
-  const match=ranked.all.filter(v=>_voiceGender(v)===gender);
-  const use=match.length?match:ranked.all; // si el sistema no etiqueta género, usar el mejor disponible
-  return _stableVoice(use,key)||ranked.all[0]||null;
+function _nativeFemale(v){
+  const n=String((v&&v.name)||'').toLowerCase();
+  return /\b(female|woman|femen|maria|laura|ana|marta|clara|sofia|soledad|elena|paula|carmen|lucia|natalia|jenny|samantha|aria|alexa|eva|victoria|patricia|lorena|rosa|antonia|elvira)\b/.test(n);
 }
 function _findTTSVoice(mode){
   const vv=_refreshVoices();
   const esNative=v=>LATAM_ES_LANG.test(v.lang)&&!/es[-_]?ES/i.test(v.lang)&&!/ga/i.test(v.lang);
-  const female=v=>_voiceGender(v)==='f';
+  const female=v=>_nativeFemale(v);
   const pickLatam=()=>
     vv.find(v=>/^es[-_]419/i.test(v.lang)&&female(v))||
     vv.find(v=>/^es[-_]419/i.test(v.lang))||
@@ -11054,13 +9480,11 @@ function _voiceScore(v){
   if(v&&v.localService===false)s+=10;               // online > motor local antiguo
   if(/pablo|elvira|dalia|jorge|paulina|carla|renata/i.test(n))s+=12; // voces modernas es
   if(/sabina|carlos/i.test(n))s-=40;                // TTS5 viejo (robótico)
-  if(/^es[-_](MX|CL)/i.test(l))s+=16;               // acento MX/CL preferido
-  else if(/^es[-_]419/i.test(l))s+=12;
-  else if(/^es[-_](AR|CO|PE|UY|EC|BO|PY|CR|PA|DO|GT|HN|SV|NI)/i.test(l))s+=8;
+  if(/^es[-_]419/i.test(l))s+=12;
+  else if(/^es[-_](CL|MX|AR|CO|PE)/i.test(l))s+=10;
   else if(/^es/i.test(l))s+=4;
   if(/es[-_]ES/i.test(l))s-=80;                     // nunca España (policy del sim)
   if(/^ga/i.test(l))s-=100;
-  if(/^en[-_]GB/i.test(l))s-=100;                   // nunca inglés UK
   return s;
 }
 /** Pool ordenado por calidad + "top tier" (las mejores, para elegir entre ellas). */
@@ -11103,28 +9527,6 @@ function _radioClick(vol){
     src.connect(bp);bp.connect(g);g.connect(ctx.destination);src.start();
   }catch(e){}
 }
-// ── Campanilla STCA: cuatro tonos cortos (WebAudio, sin archivos) ──
-let _stcaActive=false,_stcaLastBell=0;
-function _stcaBell(){
-  try{
-    if(!_sfxCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;_sfxCtx=new AC();}
-    if(_sfxCtx.state==='suspended')_sfxCtx.resume();
-    const c=_sfxCtx,t0=c.currentTime+0.01;
-    for(let i=0;i<4;i++){
-      const t=t0+i*0.17;
-      // Dos parciales con decaimiento exponencial = timbre de campanilla
-      [[880,0.16],[1760,0.055]].forEach(function(p){
-        const o=c.createOscillator(),g=c.createGain();
-        o.type='sine';o.frequency.setValueAtTime(p[0],t);
-        g.gain.setValueAtTime(0.0001,t);
-        g.gain.exponentialRampToValueAtTime(p[1],t+0.006);
-        g.gain.exponentialRampToValueAtTime(0.0001,t+0.115);
-        o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+0.12);
-      });
-    }
-  }catch(e){}
-}
-
 // ¿Hay una cadena TTS en curso (hablando o entre frases)? Para no solapar
 // reportes de entrada con los 110 ms de pausa entre chunks.
 let _ttsChainActive=false;
@@ -11145,8 +9547,7 @@ function _ttsSpeakSystem(text,spanish,_retry,neutral,seedId){
   try{synth.cancel();}catch(e){}
   const vv=_refreshVoices();
   const spd=_ttsSpeedMult();
-  const speakerKey=seedId||_spkIcao||'DEFAULT';
-  const seed=_voiceSeed(speakerKey);
+  const seed=_voiceSeed(seedId||_spkIcao||text);
   const seedH=_hashStr(seed);
   // Prosodia estable POR HABLANTE: cada piloto suena distinto (timbre/rutina)
   // pero siempre igual en toda la sesión.
@@ -11157,36 +9558,35 @@ function _ttsSpeakSystem(text,spanish,_retry,neutral,seedId){
   const enPool=vv.filter(v=>/^en[-_]US/i.test(v.lang));
   let sv=null,pv=null,baseRate,basePitch,lang;
   if(spanish){
-    const vMode=_speechVoiceModeForId(speakerKey);
+    const vMode=_speechVoiceModeForId(seedId||_spkIcao||'');
     // SIEMPRE español latinoamericano (es-419/CL/MX/LATAM), hombre o mujer.
     // NUNCA voces de España (es-ES): también para carriers ES (IBE) → misma voz LATAM.
-    // Acentos: primero México/Chile, luego es-419 y el resto de Latinoamérica.
-    const preferred=esLatamPool.filter(v=>/^es[-_](MX|CL)/i.test(v.lang));
-    const pool=preferred.length?preferred:(esLatamPool.length?esLatamPool:esPool);
-    const gender=_pilotGender(seed);
+    const pool=esLatamPool.length?esLatamPool:esPool; // fallback: cualquier español que NO sea es-ES
+    // Elegir por CALIDAD dentro del mejor nivel (naturales/online primero)
     const ranked=_rankVoices(pool);
-    // La preferencia manual del panel solo se respeta si coincide con el género
-    // ya asignado al piloto; nunca puede forzar es-ES ni cambiar su voz.
-    const prefEs=VOZ.pref('es'),prefV=prefEs?vv.find(x=>String(x.voiceURI||x.name)===prefEs&&LATAM_ES_LANG.test(x.lang)&&_voiceGender(x)===gender):null;
-    sv=prefV||_pickGenderVoice(pool,gender,'es:'+seed+':'+gender)||_findTTSVoice(vMode==='cl'?'cl':vMode==='mx'?'mx':'latam')||ranked.all[0];
-    if(!sv){console.warn('[TTS] sin voz latina disponible (MX/CL/419/LATAM) · voces es sin es-ES='+esPool.length);return;}
+    // Voz fijada a mano en el panel VOZ (si existe): tiene prioridad sobre el azar del hablante.
+    // El selector VOZ ES no puede forzar una voz de Espana: incluso si quedo
+    // guardada una preferencia antigua de Google es-ES, se ignora y se usa
+    // solamente una voz latinoamericana.
+    const prefEs=VOZ.pref('es'),prefV=prefEs?vv.find(x=>String(x.voiceURI||x.name)===prefEs&&LATAM_ES_LANG.test(x.lang)):null;
+    sv=prefV||_stableVoice(ranked.top,'es:'+seed)||_findTTSVoice(vMode==='cl'?'cl':vMode==='mx'?'mx':'latam')||ranked.all[0];
+    if(!sv){console.warn('[TTS] sin voz latina disponible (es-419/CL/MX/LATAM) · voces es sin es-ES='+esPool.length);return;}
     lang='es-419';
     baseRate=(neutral?0.95:0.93)*spd*spkRateVar;
     basePitch=0.95+(spkPitchVar-0.97); // rango ~0.90–1.02
-    console.log('[TTS-VOICE] ESPAÑOL ('+vMode+' · '+(gender==='f'?'MUJER':'HOMBRE')+') → voice="'+(sv.name||sv.lang)+'" lang="'+sv.lang+'" score='+_voiceScore(sv));
+    console.log('[TTS-VOICE] ESPAÑOL ('+vMode+') → voice="'+(sv.name||sv.lang)+'" lang="'+sv.lang+'" score='+_voiceScore(sv));
   }else{
-    // Internacional: SOLO inglés US nativo (nunca en-GB), por calidad y género.
-    const gender=_pilotGender(seed);
+    // Internacional: inglés nativo US, también por calidad
     const ranked=_rankVoices(enPool);
-    const prefEn=VOZ.pref('en'),prefEnV=prefEn?vv.find(x=>String(x.voiceURI||x.name)===prefEn&&/^en[-_]US/i.test(x.lang)&&_voiceGender(x)===gender):null;
-    pv=prefEnV||_pickGenderVoice(enPool,gender,'en:'+seed+':'+gender)||ranked.all[0];
+    const prefEn=VOZ.pref('en'),prefEnV=prefEn?vv.find(x=>String(x.voiceURI||x.name)===prefEn):null;
+    pv=prefEnV||_stableVoice(ranked.top,'en:'+seed)||ranked.all[0];
     if(!pv){console.warn('[TTS] sin voz inglesa US nativa disponible');return;}
     lang='en-US';
     // Ingles ATC: cadencia serena y articulada, sin volverlo lento.
     // El 0.89 compensa el multiplicador global de velocidad (normalmente 1.10).
     baseRate=0.89*spd*spkRateVar;
     basePitch=0.92+(spkPitchVar-0.97);
-    console.log('[TTS-VOICE] INGLÉS ('+(gender==='f'?'MUJER':'HOMBRE')+') → voice="'+(pv.name||pv.lang)+'" lang="'+pv.lang+'" score='+_voiceScore(pv));
+    console.log('[TTS-VOICE] INGLÉS → voice="'+(pv.name||pv.lang)+'" lang="'+pv.lang+'" score='+_voiceScore(pv));
   }
   const uttVoice=sv||pv;
   const chunks=_splitChunks(text);
@@ -11272,8 +9672,8 @@ const VOZ=(function(){
   }
   async function speakAzure(text,spanish,seedId){
     if(!st.key)throw new Error('falta la clave Azure');
-    const gender=_pilotGender(seedId||'');
-    const voice=AZ[spanish?'es':'en'][gender];
+    const h=_hashStr(String(seedId||''));
+    const voice=AZ[spanish?'es':'en'][(h%2)?'m':'f'];
     const rate=Math.max(0.75,Math.min(1.35,_ttsSpeedMult()));
     const my=++gen,t0=performance.now();
     const res=await fetch('https://'+st.region+'.tts.speech.microsoft.com/cognitiveservices/v1',{method:'POST',
@@ -12179,9 +10579,7 @@ function processVoice(raw){
     if(a&&a.hold){
       const holdName=a.hold;
       sysLog(a.id+' ABANDONA HOLD '+holdName+' · retomando STAR');
-      _releaseHoldSpeed(a);
       a.hold=null;a.holdPhase=null;a.holdDist=0;
-      delete a._heldRep;
       a.expectAppr=null;
       a.vectored=false;
       a.lastCmd='SIN INSTRUCCIÓN';
@@ -12464,8 +10862,6 @@ function processVoice(raw){
         return;
       }
       a.hold=patName;a.holdPhase='tofix';a.holdDist=0;
-      a._heldRep=false;      // "establecido en espera" se reporta una sola vez al entrar
-      a._preHoldSpd=a.tSpd;  // guarda la velocidad previa para restaurarla al abandonar
       atcReact(a,'hdg'); // el piloto vira hacia el fix de espera tras el retardo
       a.dctWpt=null;a.atcAlt=true;if(hp.spd){atcReact(a,'spd');a.tSpd=hp.spd;}
       a.lastCmd='HOLD '+patName+(a.expectAppr?' · APPR '+a.expectAppr:'');
@@ -12500,9 +10896,7 @@ function processVoice(raw){
   if(/\b(resume|reanudar|continue|seguir|retomar)\s+(star|route|ruta|navegaci)/i.test(lo)){
     if(a.route){
       a.vectored=false;a.locMode=false;a.gsMode=false;a.atcAlt=false;
-      _releaseHoldSpeed(a);
       a.hold=null;a.holdPhase=null;a.holdDist=0;a.dctWpt=null;
-      delete a._heldRep;
       a.expectAppr=null;
       a.turnDir=null; // resume STAR cancela viraje forzado LEFT/RIGHT
       a.lastCmd='SIN INSTRUCCIÓN';
@@ -12811,7 +11205,7 @@ function frame(t){
   if(forceRedrawFlag||t-lastRenderT>=RADAR_REFRESH_MS){
     try{
       ctx.clearRect(0,0,W,H);
-      drawBG();drawMapBackground();drawGMAPBackground();drawGrid();drawRunways();drawNAVAIDs();drawAD();drawRestrictedZones();drawTMA();drawTMA_SCSE();drawHolds();drawWaypoints();drawRoute();drawAC();
+      drawBG();drawMapBackground();drawGMAPBackground();drawGrid();drawRunways();drawNAVAIDs();drawRestrictedZones();drawTMA();drawTMA_SCSE();drawHolds();drawWaypoints();drawRoute();drawAC();
       try{drawLiveAircraft();}catch(e){console.error('[LIVE] draw error:',e);}
       drawCoastline();drawLPIBorder();drawAirways();drawAirwaysSup();drawOverlay();
       lastRenderT=t;forceRedrawFlag=false;
@@ -12822,8 +11216,34 @@ function frame(t){
 // Clean coast data at startup (remove retrocesos/backtracking)
 if(typeof cleanCoastData==='function')cleanCoastData();
 
-// ─── LIVE self-test: sin consulta al arrancar (no consumir cuota del proxy) ───
-console.log('[LIVE-TEST] MODE-S WEB bajo demanda: REAL consultará al pulsarse (sin servidor)');
+// ─── LIVE self-test: verify proxy connectivity on startup ───
+(async function liveSelfTest(){
+  if(!LIVE_PROXY){
+    console.warn('[LIVE-TEST] SIN PROXY — no se puede verificar. Abre via el servidor local (servir.bat)');
+    return;
+  }
+  console.log('[LIVE-TEST] Verificando proxy en '+LIVE_PROXY+' ...');
+  try{
+    const testUrl='https://api.adsb.lol/v2/point/-33.45/-70.66/100';
+    const fetchUrl=LIVE_PROXY+encodeURIComponent(testUrl);
+    console.log('[LIVE-TEST] fetch='+fetchUrl);
+    const ctrl=new AbortController();
+    const tid=setTimeout(()=>ctrl.abort(),10000);
+    const r=await fetch(fetchUrl,{signal:ctrl.signal,mode:'same-origin'});
+    clearTimeout(tid);
+    console.log('[LIVE-TEST] HTTP '+r.status);
+    if(!r.ok){console.error('[LIVE-TEST] PROXY FALLÓ — HTTP '+r.status);return;}
+    const j=await r.json();
+    const count=(j.ac||[]).length;
+    console.log('[LIVE-TEST] ✓ Proxy OK — '+count+' aircraft within 100NM of Santiago');
+    if(count>0){
+      const ac=j.ac[0];
+      console.log('[LIVE-TEST] Sample: hex='+ac.hex+' cs='+(ac.flight||'')+' lat='+ac.lat+' lon='+ac.lon+' alt='+ac.alt_baro);
+    }
+  }catch(e){
+    console.error('[LIVE-TEST] ✗ Proxy FAILED:',e.message||e);
+  }
+})();
 
 // Arranque: tamaño del canvas correcto desde el primer frame
 resize();

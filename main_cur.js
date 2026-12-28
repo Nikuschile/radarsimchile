@@ -512,13 +512,13 @@ const FRASES_FALLBACK={
   ],
 
   "hold_patterns": [
-    { "nombre": "UGOLA", "inbound": 177, "turn": "left",  "alt": 7000 },
-    { "nombre": "MORPA", "inbound": 21,  "turn": "left",  "alt": 7000 },
+    { "nombre": "UGOLA", "inbound": 177, "turn": "right", "alt": 7000 },
+    { "nombre": "MORPA", "inbound": 177, "turn": "right", "alt": 7000 },
     { "nombre": "DABIT", "inbound": 177, "turn": "right", "alt": 8000 },
-    { "nombre": "KADAK", "inbound": 21,  "turn": "right", "alt": 8000 },
-    { "nombre": "VTN",   "inbound": 177, "turn": "left",  "alt": 9000 },
+    { "nombre": "KADAK", "inbound": 21,  "turn": "left",  "alt": 8000 },
+    { "nombre": "VTN",   "inbound": 177, "turn": "left",  "alt": 11000 },
     { "nombre": "TEGEB", "inbound": 177, "turn": "left",  "alt": 7000 },
-    { "nombre": "SEDPA", "inbound": 21,  "turn": "right", "alt": 8000 }
+    { "nombre": "SEDPA", "inbound": 177, "turn": "left",  "alt": 8000 }
   ],
 
   "lenguaje": {
@@ -997,7 +997,7 @@ const HOLD_PATTERNS = {
   MORPA: {
     fix: WPT.MORPA,
     inbound: 177,     // rumbo acercamiento 177° (publicado)
-    turn: 'right',    // viraje derecha (publicado)
+    turn: 'right',    // viraje derecha (según dibujo)
     leg: 4,           // 1 min a 230 kt → 4 NM
     alt: 12000,       // FL120 o superior (publicado)
     spd: 230,         // velocidad espera CAT C/D bajo FL140
@@ -1006,7 +1006,7 @@ const HOLD_PATTERNS = {
   DABIT: {
     fix: WPT.DABIT,
     inbound: 177,     // rumbo acercamiento 177° (publicado)
-    turn: 'right',    // viraje derecha (publicado)
+    turn: 'right',    // viraje derecha (según dibujo)
     leg: 6,           // 1.5 min a 240 kt → 6 NM
     alt: 16000,       // FL160 o superior (publicado)
     spd: 240,         // velocidad espera CAT C/D ≥ FL140
@@ -1014,8 +1014,8 @@ const HOLD_PATTERNS = {
   },
   KADAK: {
     fix: WPT.KADAK,
-    inbound: 21,      // rumbo acercamiento 021° (publicado, viraje izquierda)
-    turn: 'left',     // viraje izquierda (publicado)
+    inbound: 21,      // rumbo acercamiento 021° (publicado)
+    turn: 'left',     // viraje izquierda (según dibujo)
     leg: 4,           // 1 min a 230 kt → 4 NM
     alt: 10000,       // FL100 o superior (publicado)
     spd: 230,         // velocidad espera CAT C/D FL100-140
@@ -1023,17 +1023,17 @@ const HOLD_PATTERNS = {
   },
   VTN: {
     fix: {x:NAVAIDS.VOR_VTN.x, y:NAVAIDS.VOR_VTN.y},
-    inbound: 175,
-    turn: 'right',
-    leg: 4,           // 1 min a 210 kt → 4 NM
-    alt: 9500,
+    inbound: 177,
+    turn: 'left',     // viraje izquierda (según dibujo)
+    leg: 7,           // tramo de alejamiento 7 NM
+    alt: 11000,       // nivel mínimo FL110
     spd: 210,
     name: 'VTN'
   },
   TEGEB: {
     fix: WPT.TEGEB,
-    inbound: 177,     // rumbo acercamiento magnético (IFIS: viraje izquierda)
-    turn: 'left',     // viraje izquierda (IFIS publicado)
+    inbound: 177,     // rumbo acercamiento magnético
+    turn: 'left',     // viraje izquierda (según dibujo)
     leg: 4,           // 1 min a 210 kt → 4 NM
     alt: 5000,        // FL050 o superior (IFIS)
     spd: 210,
@@ -1042,8 +1042,8 @@ const HOLD_PATTERNS = {
   },
   SEDPA: {
     fix: WPT.SEDPA,
-    inbound: 177,     // rumbo acercamiento (IAC 2 SCEL publicado)
-    turn: 'left',     // viraje izquierda (IFIS publicado)
+    inbound: 177,     // rumbo acercamiento
+    turn: 'left',     // viraje izquierda (según dibujo)
     leg: 4,           // 1 min a 210 kt → 4 NM
     alt: 5000,        // FL050 o superior (IFIS)
     spd: 210,
@@ -1053,7 +1053,7 @@ const HOLD_PATTERNS = {
   UGOLA: {
     fix: WPT.UGOLA,
     inbound: 177,     // rumbo acercamiento 177° (publicado)
-    turn: 'right',    // viraje derecha (publicado)
+    turn: 'right',    // viraje derecha (según dibujo)
     leg: 4,           // 1 min a 210 kt → 4 NM
     alt: 9000,        // FL090 o superior (publicado)
     spd: 210,
@@ -1256,13 +1256,13 @@ const SECTOR_MIN = {
     fill: 'rgba(0,120,60,.03)',
     stroke: 'rgba(0,170,80,.5)',
     vertices: [
-      {x: -21.594, y: 31.335},
-      {x: -20.87, y: 35.035},
-      {x: -30.931, y: 73.102},
-      {x: -32.698, y: 92.935},
-      {x: -43.928, y: 88.085},
-      {x: -37.054, y: 28.902},
-      {x: -21.594, y: 31.335},
+      {x: -21.594, y: 31.335},  // 1 325219S 0711300W
+      {x: -20.87, y: 35.035},   // 2 324837S 0711208W
+      {x: -30.931, y: 73.102},  // 3 321033S 0712411W
+      {x: -32.698, y: 92.935},  // 4 315043S 0712618W
+      {x: -37.248, y: 92.152},  // 5 315130S 0713145W
+      {x: -37.054, y: 28.902},  // 6 325445S 0713131W
+      {x: -21.594, y: 31.335}   // 7 cierre (325219S 0711300W)
     ]
   },
   PIL1: {
@@ -1434,6 +1434,56 @@ const SECTOR_MIN = {
       {x: 34.331, y: -14.531},
       {x: 23.101, y: -14.615},
       {x: 21.765, y: 3.319},
+    ]
+  },
+  CASABLANCA: {
+    name: 'CASABLANCA',
+    alt: '8500',
+    fill: 'rgba(0,180,90,.02)',
+    stroke: 'rgba(0,200,100,.35)',
+    vertices: [
+      {x: -5.703, y: 19.802},   // 14 330351S 0705358W
+      {x: -4.367, y: -2.131},   // 13 332547S 0705222W
+      {x: -8.75, y: -5.448},    // 12 332906S 0705737W
+      {x: -25.963, y: 2.619},   // 82 332102S 0711814W
+      {x: -20.815, y: 35.185},  // 81 324828S 0711204W
+      {x: -11.784, y: 36.685},  // 80 324658S 0710115W
+      {x: -5.703, y: 19.802}    // cierre
+    ]
+  },
+  QUINTAY2: {
+    name: 'QUINTAY2',
+    alt: '4500',
+    fill: 'rgba(0,180,90,.02)',
+    stroke: 'rgba(0,200,100,.35)',
+    vertices: [
+      {x: -43.928, y: 88.085},   // 1 315534S 0713945W (inicio)
+      {x: -37.248, y: 92.152},   // 2 315130S 0713145W
+      {x: -37.054, y: 28.902},   // 3 325445S 0713131W
+      {x: -36.887, y: -5.031},   // 4 332841S 0713119W
+      {x: -36.914, y: -17.615},  // 5 334116S 0713121W
+      {x: -38.974, y: -47.181},  // 6 341050S 0713349W
+      {x: -41.632, y: -70.081},  // 7 343344S 0713700W (inicio semi-arco 1)
+      {x: -46.347, y: -66.677},  // semi-arco 1
+      {x: -50.986, y: -63.200},  // semi-arco 1
+      {x: -55.365, y: -59.402},  // semi-arco 1
+      {x: -59.461, y: -55.301},  // semi-arco 1
+      {x: -63.255, y: -50.918},  // semi-arco 1
+      {x: -66.470, y: -46.098},  // 11 340945S 0720645W (fin semi-arco 1)
+      {x: -66.359, y: -43.581},  // 10 340714S 0720637W
+      {x: -54.962, y: -19.765},  // 9  334325S 0715258W
+      {x: -47.239, y: -11.465},  // 8  333507S 0714343W
+      {x: -51.372, y: 1.602},    // 7  332203S 0714840W
+      {x: -53.167, y: 19.119},   // 6  330432S 0715049W
+      {x: -43.761, y: 28.852},   // 5  325448S 0713933W
+      {x: -42.995, y: 37.452},   // 4  324612S 0713838W
+      {x: -38.974, y: 55.435},   // 3  322813S 0713349W
+      {x: -41.952, y: 68.185},   // 2  321528S 0713723W
+      {x: -44.234, y: 88.169},   // 1  315529S 0714007W (inicio semi-arco 2)
+      {x: -44.133, y: 88.101},   // semi-arco 2
+      {x: -44.081, y: 88.127},   // semi-arco 2
+      {x: -44.028, y: 88.154},   // semi-arco 2
+      {x: -43.928, y: 88.085}    // cierre 315534S 0713945W
     ]
   },
 };

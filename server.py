@@ -708,21 +708,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(json.dumps({'ok': False, 'error': str(e)}).encode(), 'ERR')
             return
         if self.path == '/save/mrvac_html':
-            """Reescribe el bloque SECTOR_MIN del HTML principal con MRVAC editado."""
+            """Reescribe el bloque SECTOR_MIN en SCEL_ATC_Radar.html y main_cur.js (edici?n directa)."""
             try:
                 ln = int(self.headers.get('Content-Length') or 0)
                 raw = self.rfile.read(ln) if ln > 0 else b''
                 data = json.loads(raw.decode('utf-8'))
                 mrvac = data.get('mrvac')
                 if not isinstance(mrvac, list):
-                    self._send_json(json.dumps({'ok': False, 'error': 'JSON inválido: falta "mrvac"'}).encode(), 'ERR')
+                    self._send_json(json.dumps({'ok': False, 'error': 'JSON invalido: falta "mrvac"'}).encode(), 'ERR')
                     return
-                target = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'SCEL_ATC_Radar.html')
-                with open(target, 'rb') as f:
-                    blob = f.read()
-                bom = blob.startswith(b'\xef\xbb\xbf')
-                text = blob.decode('utf-8-sig')
-                eol = '\r\n' if '\r\n' in text else '\n'
 
                 def js(v):
                     return json.dumps(str(v), ensure_ascii=False).replace('<', '\\u003c')
@@ -735,40 +729,62 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     t = ('%.5f' % x).rstrip('0').rstrip('.')
                     return t if t else '0'
 
-                lines = ['const SECTOR_MIN = {']
-                for z in mrvac:
-                    name = str(z.get('name') or '')
-                    key = re.sub(r'[^A-Za-z0-9_]', '_', name)
-                    if not key or key[0].isdigit():
-                        key = 'S_' + key
-                    lines.append('  %s: {' % key)
-                    lines.append('    name: %s,' % js(name))
-                    lines.append('    alt: %s,' % js(z.get('alt') or ''))
-                    if z.get('altEdited'):
-                        lines.append('    altEdited: true,')
-                    lines.append('    fill: %s,' % js(z.get('fill') or 'rgba(0,180,90,.02)'))
-                    lines.append('    stroke: %s,' % js(z.get('stroke') or 'rgba(0,200,100,.35)'))
-                    lines.append('    vertices: [')
-                    for p in (z.get('vertices') or []):
-                        if isinstance(p, (list, tuple)) and len(p) >= 2:
-                            lines.append('      {x: %s, y: %s},' % (num(p[0]), num(p[1])))
-                    lines.append('    ]')
-                    lines.append('  },')
-                lines.append('};')
-                new_block = eol.join(lines)
-                pat = re.compile(r'const SECTOR_MIN = \{.*?\n\};', re.S)
-                if not pat.search(text):
-                    raise Exception('no se encontró el bloque SECTOR_MIN')
-                text2, n = pat.subn(lambda m: new_block, text, count=1)
-                if n != 1:
-                    raise Exception('bloque SECTOR_MIN ambiguo')
-                tmp = target + '.tmp'
-                with open(tmp, 'wb') as f:
-                    f.write((b'\xef\xbb\xbf' if bom else b'') + text2.encode('utf-8'))
-                os.replace(tmp, target)
-                self._send_json(json.dumps({'ok': True, 'archivo': 'SCEL_ATC_Radar.html',
-                                            'sectores': len(mrvac)}).encode(), 'OK')
-                print('[MRVAC] Guardado SECTOR_MIN en SCEL_ATC_Radar.html (%d sectores)' % len(mrvac))
+                def build_block(eol):
+                    lines = ['const SECTOR_MIN = {']
+                    for z in mrvac:
+                        name = str(z.get('name') or '')
+                        key = re.sub(r'[^A-Za-z0-9_]', '_', name)
+                        if not key or key[0].isdigit():
+                            key = 'S_' + key
+                        lines.append('  %s: {' % key)
+                        lines.append('    name: %s,' % js(name))
+                        lines.append('    alt: %s,' % js(z.get('alt') or ''))
+                        if z.get('altEdited'):
+                            lines.append('    altEdited: true,')
+                        lines.append('    fill: %s,' % js(z.get('fill') or 'rgba(0,180,90,.02)'))
+                        lines.append('    stroke: %s,' % js(z.get('stroke') or 'rgba(0,200,100,.35)'))
+                        lines.append('    vertices: [')
+                        for p in (z.get('vertices') or []):
+                            if isinstance(p, (list, tuple)) and len(p) >= 2:
+                                lines.append('      {x: %s, y: %s},' % (num(p[0]), num(p[1])))
+                        lines.append('    ]')
+                        lines.append('  },')
+                    lines.append('};')
+                    return eol.join(lines)
+
+                def replace_in_file(target):
+                    with open(target, 'rb') as f:
+                        blob = f.read()
+                    bom = blob.startswith(b'\xef\xbb\xbf')
+                    text = blob.decode('utf-8-sig')
+                    eol = '\r\n' if '\r\n' in text else '\n'
+                    new_block = build_block(eol)
+                    pat = re.compile(r'const SECTOR_MIN = \{.*?\n\};', re.S)
+                    if not pat.search(text):
+                        return False, 'no se encontro SECTOR_MIN en ' + os.path.basename(target)
+                    text2, n = pat.subn(lambda m: new_block, text, count=1)
+                    if n != 1:
+                        return False, 'SECTOR_MIN ambiguo en ' + os.path.basename(target)
+                    tmp = target + '.tmp'
+                    with open(tmp, 'wb') as f:
+                        f.write((b'\xef\xbb\xbf' if bom else b'') + text2.encode('utf-8'))
+                    os.replace(tmp, target)
+                    return True, os.path.basename(target)
+
+                base = os.path.dirname(os.path.abspath(__file__))
+                targets = [os.path.join(base, 'SCEL_ATC_Radar.html'), os.path.join(base, 'main_cur.js')]
+                updated = []
+                errors = []
+                for t in targets:
+                    if not os.path.exists(t):
+                        continue
+                    ok, msg = replace_in_file(t)
+                    (updated if ok else errors).append(msg)
+                if not updated:
+                    raise Exception('; '.join(errors) or 'no se actualizo ningun archivo')
+                self._send_json(json.dumps({'ok': True, 'archivo': ' + '.join(updated),
+                                            'sectores': len(mrvac), 'errors': errors}).encode(), 'OK')
+                print('[MRVAC] Guardado SECTOR_MIN en %s (%d sectores)' % (', '.join(updated), len(mrvac)))
             except Exception as e:
                 self._send_json(json.dumps({'ok': False, 'error': str(e)}).encode(), 'ERR')
             return

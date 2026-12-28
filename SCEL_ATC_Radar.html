@@ -706,29 +706,34 @@ canvas{outline:none;border:none;display:block}
 #offEditModal .off-vt input:focus{outline:none;border-color:#f0c040}
 #offEditModal .off-vt .off-vt-row:hover td{background:rgba(240,192,64,.04)}
 #offEditModal .off-vt-note{color:#8a6a20;font-size:8px;line-height:1.5;margin:2px 0 6px}
-/* ── MRVAC: editor de UN sector + gráfico grande + HHMMSS ── */
+/* MRVAC: editor maximizado + todos los sectores + coords grandes */
+#offEditModal.mrvac-max{width:98vw !important;max-width:98vw !important;height:94vh;max-height:94vh;top:50%;left:50%;transform:translate(-50%,-50%)}
+#offEditModal.mrvac-max .fm-body{max-height:calc(94vh - 46px);overflow:auto}
 #offEditModal .mrvac-pick{margin-bottom:8px}
-#offEditModal .mrvac-pick label{width:120px;color:#f0c040;font-size:9px;letter-spacing:1.5px}
+#offEditModal .mrvac-pick label{width:140px;color:#f0c040;font-size:11px;letter-spacing:1.5px}
 #offEditModal .mrvac-pick select{
   flex:1;background:rgba(4,12,22,.9);border:1px solid rgba(240,192,64,.35);border-radius:4px;
-  color:#f8f0d8;font-family:var(--mono);font-size:11px;padding:6px 8px;outline:none;cursor:pointer;
+  color:#f8f0d8;font-family:var(--mono);font-size:13px;padding:7px 8px;outline:none;cursor:pointer;
 }
 #offEditModal .mrvac-pick select:focus{border-color:#f0c040;box-shadow:0 0 12px rgba(240,192,64,.18)}
-#offEditModal .mrvac-work{display:grid;grid-template-columns:minmax(480px,1.6fr) minmax(260px,.8fr);gap:10px;align-items:start;margin-top:8px}
+#offEditModal .mrvac-work{display:grid;grid-template-columns:minmax(560px,1.9fr) minmax(420px,1fr);gap:12px;align-items:start;margin-top:8px}
 #offEditModal .mrvac-canvas-wrap{border:1px solid rgba(240,192,64,.25);border-radius:6px;background:rgba(4,12,22,.75);overflow:hidden}
-#offEditModal #mrvacBig{display:block;width:100%;height:auto}
-#offEditModal .mrvac-coords{border:1px solid rgba(240,192,64,.18);border-radius:6px;padding:8px;background:rgba(20,16,6,.35)}
-#offEditModal .mrvac-coord-head{color:#f0c040;font-size:10px;letter-spacing:1.5px;margin-bottom:4px}
-#offEditModal .mrvac-ct{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 6px}
-#offEditModal .mrvac-ct th{color:#8a6a20;font-weight:normal;text-align:left;padding:3px;border-bottom:1px solid rgba(240,192,64,.2)}
-#offEditModal .mrvac-ct td{padding:3px;border-bottom:1px solid rgba(240,192,64,.08)}
-#offEditModal .mrvac-ct td.mrvac-n{width:22px;color:#ffe08a;font-weight:bold;text-align:center}
+#offEditModal #mrvacBig{display:block;width:100%;height:auto;min-height:620px}
+#offEditModal .mrvac-coords{border:1px solid rgba(240,192,64,.18);border-radius:6px;padding:10px;background:rgba(20,16,6,.35);max-height:74vh;overflow:auto}
+#offEditModal .mrvac-coord-head{color:#f0c040;font-size:13px;letter-spacing:1.5px;margin-bottom:6px}
+#offEditModal .mrvac-ct{width:100%;border-collapse:collapse;font-size:20px;margin:4px 0 6px}
+#offEditModal .mrvac-ct th{color:#8a6a20;font-weight:normal;text-align:left;padding:4px 6px;border-bottom:1px solid rgba(240,192,64,.2);font-size:12px}
+#offEditModal .mrvac-ct td{padding:4px 6px;border-bottom:1px solid rgba(240,192,64,.08)}
+#offEditModal .mrvac-ct td.mrvac-n{width:28px;color:#ffe08a;font-weight:bold;text-align:center;font-size:16px}
 #offEditModal .mrvac-ct input{
   width:100%;box-sizing:border-box;background:rgba(4,12,22,.85);border:1px solid rgba(240,192,64,.2);
-  border-radius:3px;color:#f8f0d8;font-family:var(--mono);font-size:12px;padding:3px 4px;
+  border-radius:3px;color:#f8f0d8;font-family:var(--mono);font-size:20px;padding:6px 8px;
 }
 #offEditModal .mrvac-ct input:focus{outline:none;border-color:#f0c040}
-@media(max-width:900px){#offEditModal .mrvac-work{grid-template-columns:1fr}}
+#offEditModal .mrvac-copybox{margin-top:10px}
+#offEditModal .mrvac-copybox textarea{width:100%;min-height:140px;background:#040c16;color:#d8f4fa;border:1px solid rgba(240,192,64,.25);border-radius:4px;font-family:var(--mono);font-size:12px;padding:8px;resize:vertical}
+#offEditModal .mrvac-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+@media(max-width:1100px){#offEditModal .mrvac-work{grid-template-columns:1fr}#offEditModal #mrvacBig{min-height:360px}}
 /* ── FLIGHTS Modal ── */
 #flightsModal{
   display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
@@ -1064,6 +1069,7 @@ canvas{outline:none;border:none;display:block}
   border-radius:3px;color:var(--acc);font:10px var(--mono);cursor:pointer;
 }
 .cfg-mini:hover{border-color:var(--brd2);background:rgba(0,80,120,.18)}
+.cfg-mini.on{color:#00e6ff;border-color:rgba(0,230,255,.55);background:rgba(0,150,200,.22);box-shadow:0 0 6px rgba(0,230,255,.18)}
 .tgl-btn.on{color:#00d896;border-color:rgba(0,220,150,.25)!important}
 .tgl-btn.off{color:#2a6045;border-color:rgba(0,80,40,.25)!important}
 .cfg-row{display:flex;align-items:center;gap:6px;margin-bottom:4px}
@@ -1226,6 +1232,20 @@ html,body{
   box-shadow:0 18px 44px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03) inset!important;
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
   border:1px solid rgba(126,170,196,.22)!important;
+}
+/* Ventanas emergentes de etiqueta (click derecho) +25% y mayor contraste */
+#routeCtxPopup,#liveCtxPopup,#holdCtxPopup,#cflCtxPopup{
+  transform:scale(1.25);
+  transform-origin:top left;
+  filter:contrast(1.18) saturate(1.1);
+}
+#holdCtxPopup{
+  background:linear-gradient(180deg,rgba(18,26,34,.99),rgba(8,14,20,.99)) !important;
+  border:1px solid rgba(140,200,230,.55) !important;
+  box-shadow:0 18px 44px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.06) inset !important;
+}
+#holdCtxPopup button, #holdCtxPopup span[onclick], #holdCtxPopup select, #holdCtxPopup input{
+  filter:none;
 }
 #holdCtxPopup button:hover,#holdCtxPopup span[onclick]:hover{filter:brightness(1.08)}
 #holdCtxPopup select:focus,#holdCtxPopup input:focus{border-color:#5fa8c8!important;box-shadow:0 0 0 2px rgba(95,168,200,.15)}
@@ -1567,6 +1587,7 @@ html,body{
   #leftCol{transition:none}
   #app::after{opacity:.45}
 }
+
 </style>
 <script src="coast_xy_smooth.js"></script>
 <script src="border_xy.js"></script>
@@ -1729,7 +1750,7 @@ if(typeof COAST_XY==='undefined'||typeof BORDER_XY==='undefined'){
       <div class="nvd-item">
         <div class="nvd-ico">🗼</div>
         <div><b>CONTACTAR TWR DESDE LA ETIQUETA</b>
-          <span>Clic derecho sobre la etiqueta radar → botón CTC TWR: transfiere a Santiago Torre 118.1, la misma acción del panel de comandos.</span>
+          <span>Clic derecho sobre la etiqueta radar: boton TRANSFER transfiere a Santiago Torre 118.1 (misma accion del panel de comandos); ACCEPT acepta el despegue en el sector.</span>
         </div>
       </div>
       <div class="nvd-item">
@@ -1755,6 +1776,7 @@ if(typeof COAST_XY==='undefined'||typeof BORDER_XY==='undefined'){
 
 <div id="app" class="rail-collapsed" style="display: block;">
   <canvas id="rc" width="505" height="981"></canvas>
+  <canvas id="fxCanvas" style="position:fixed;inset:0;z-index:2;pointer-events:none;display:none"></canvas>
   <input id="inlineInput" type="text" maxlength="5" autocomplete="off" inputmode="numeric">
 
   <!-- Topbar -->
@@ -2012,6 +2034,16 @@ if(typeof COAST_XY==='undefined'||typeof BORDER_XY==='undefined'){
           <label>ESTADO</label>
           <span class="cfg-val" id="frasesValid">—</span>
         </div>
+      </div>
+      <div class="cat-btn label" onclick="toggleFxPanel()" title="Mejoras visuales de simulacion: geometria procedural, texturas PBR, particulas y desenfoque de movimiento">
+        <span class="dot"></span>FX
+      </div>
+      <div id="fxPanel" style="display:none;grid-column:1 / -1;padding:4px 5px 2px;border-top:1px solid var(--brd3);margin-top:2px">
+        <div class="cfg-row"><label>MASTER</label><button class="cfg-mini" type="button" id="fxMaster" onclick="fxToggle('enabled')">FX ON/OFF</button></div>
+        <div class="cfg-row"><label>GEOMETRIA</label><button class="cfg-mini" type="button" id="fx_geom" onclick="fxToggle('geom')">PROCEDURAL</button></div>
+        <div class="cfg-row"><label>TEXTURAS</label><button class="cfg-mini" type="button" id="fx_pbr" onclick="fxToggle('pbr')">PBR</button></div>
+        <div class="cfg-row"><label>PARTICULAS</label><button class="cfg-mini" type="button" id="fx_particles" onclick="fxToggle('particles')">GPU</button></div>
+        <div class="cfg-row"><label>MOVIMIENTO</label><button class="cfg-mini" type="button" id="fx_blur" onclick="fxToggle('blur')">BLUR</button></div>
       </div>
       <div class="cat-btn help" onclick="openHelpModal()" title="Comandos permitidos por voz y por texto para dar instrucciones a las aeronaves (referencia rápida)">
         <span class="dot"></span>HELP
@@ -2427,8 +2459,8 @@ if(typeof COAST_XY==='undefined'||typeof BORDER_XY==='undefined'){
     <span id="ctxTabTxt" onclick="switchCtxTab('txt')" style="cursor:pointer;font-size:10px;font-weight:700;padding:6px 8px;border-radius:6px;letter-spacing:1.2px;text-align:center;background:rgba(255,255,255,.03);color:#9fb3c2;border:1px solid rgba(255,255,255,.08)">TXT</span>
   </div>
 
-  <button onclick="transferTwrCtx()" title="Contacto Torre 118.1 - transferir a TWR" style="width:100%;margin-bottom:6px;padding:7px 8px;background:rgba(61,214,195,.10);color:#9feee3;border:1px solid rgba(61,214,195,.28);border-radius:7px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700;letter-spacing:1px;text-align:center">CTC TWR ? 118.1</button>
-  <button onclick="acceptDepCtx()" title="Aceptar despegue en el sector de control radar de aproximaci?n" style="width:100%;margin-bottom:8px;padding:7px 8px;background:rgba(255,159,67,.10);color:#ffbf7a;border:1px solid rgba(255,159,67,.32);border-radius:7px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;font-weight:700;letter-spacing:1px;text-align:center">ACCEPT DEP</button>
+  <button onclick="transferTwrCtx()" title="Transferir a Torre 118.1" style="width:100%;margin-bottom:6px;padding:8px 8px;background:rgba(61,214,195,.18);color:#c8fff6;border:1px solid rgba(61,214,195,.55);border-radius:7px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:11px;font-weight:700;letter-spacing:1px;text-align:center">TRANSFER</button>
+  <button onclick="acceptDepCtx()" title="Aceptar despegue en el sector de control radar de aproximacion" style="width:100%;margin-bottom:8px;padding:8px 8px;background:rgba(255,159,67,.18);color:#ffd9a8;border:1px solid rgba(255,159,67,.60);border-radius:7px;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:11px;font-weight:700;letter-spacing:1px;text-align:center">ACCEPT</button>
 
   <div id="ctxHoldSection" style="display:block;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:8px">
     <div style="font-size:9px;color:#8fa6b5;letter-spacing:1px;margin-bottom:5px">PATR?N DE ESPERA</div>
@@ -4033,13 +4065,13 @@ const SECTOR_MIN = {
     fill: 'rgba(0,120,60,.03)',
     stroke: 'rgba(0,170,80,.5)',
     vertices: [
-      {x: -21.594, y: 31.335},
-      {x: -20.87, y: 35.035},
-      {x: -30.931, y: 73.102},
-      {x: -32.698, y: 92.935},
-      {x: -43.928, y: 88.085},
-      {x: -37.054, y: 28.902},
-      {x: -21.594, y: 31.335},
+      {x: -21.594, y: 31.335},  // 1 325219S 0711300W
+      {x: -20.87, y: 35.035},   // 2 324837S 0711208W
+      {x: -30.931, y: 73.102},  // 3 321033S 0712411W
+      {x: -32.698, y: 92.935},  // 4 315043S 0712618W
+      {x: -37.248, y: 92.152},  // 5 315130S 0713145W
+      {x: -37.054, y: 28.902},  // 6 325445S 0713131W
+      {x: -21.594, y: 31.335}   // 7 cierre (325219S 0711300W)
     ]
   },
   PIL1: {
@@ -4317,6 +4349,56 @@ const SECTOR_MIN = {
       {x: 14.168, y: -78.381},
       {x: 14.571, y: -80.365},
       {x: 27.805, y: -76.631},
+    ]
+  },
+  CASABLANCA: {
+    name: 'CASABLANCA',
+    alt: '8500',
+    fill: 'rgba(0,180,90,.02)',
+    stroke: 'rgba(0,200,100,.35)',
+    vertices: [
+      {x: -5.703, y: 19.802},   // 14 330351S 0705358W
+      {x: -4.367, y: -2.131},   // 13 332547S 0705222W
+      {x: -8.75, y: -5.448},    // 12 332906S 0705737W
+      {x: -25.963, y: 2.619},   // 82 332102S 0711814W
+      {x: -20.815, y: 35.185},  // 81 324828S 0711204W
+      {x: -11.784, y: 36.685},  // 80 324658S 0710115W
+      {x: -5.703, y: 19.802}    // cierre
+    ]
+  },
+  QUINTAY2: {
+    name: 'QUINTAY2',
+    alt: '4500',
+    fill: 'rgba(0,180,90,.02)',
+    stroke: 'rgba(0,200,100,.35)',
+    vertices: [
+      {x: -43.928, y: 88.085},   // 1 315534S 0713945W (inicio)
+      {x: -37.248, y: 92.152},   // 2 315130S 0713145W
+      {x: -37.054, y: 28.902},   // 3 325445S 0713131W
+      {x: -36.887, y: -5.031},   // 4 332841S 0713119W
+      {x: -36.914, y: -17.615},  // 5 334116S 0713121W
+      {x: -38.974, y: -47.181},  // 6 341050S 0713349W
+      {x: -41.632, y: -70.081},  // 7 343344S 0713700W (inicio semi-arco 1)
+      {x: -46.347, y: -66.677},  // semi-arco 1
+      {x: -50.986, y: -63.200},  // semi-arco 1
+      {x: -55.365, y: -59.402},  // semi-arco 1
+      {x: -59.461, y: -55.301},  // semi-arco 1
+      {x: -63.255, y: -50.918},  // semi-arco 1
+      {x: -66.470, y: -46.098},  // 11 340945S 0720645W (fin semi-arco 1)
+      {x: -66.359, y: -43.581},  // 10 340714S 0720637W
+      {x: -54.962, y: -19.765},  // 9  334325S 0715258W
+      {x: -47.239, y: -11.465},  // 8  333507S 0714343W
+      {x: -51.372, y: 1.602},    // 7  332203S 0714840W
+      {x: -53.167, y: 19.119},   // 6  330432S 0715049W
+      {x: -43.761, y: 28.852},   // 5  325448S 0713933W
+      {x: -42.995, y: 37.452},   // 4  324612S 0713838W
+      {x: -38.974, y: 55.435},   // 3  322813S 0713349W
+      {x: -41.952, y: 68.185},   // 2  321528S 0713723W
+      {x: -44.234, y: 88.169},   // 1  315529S 0714007W (inicio semi-arco 2)
+      {x: -44.133, y: 88.101},   // semi-arco 2
+      {x: -44.081, y: 88.127},   // semi-arco 2
+      {x: -44.028, y: 88.154},   // semi-arco 2
+      {x: -43.928, y: 88.085}    // cierre 315534S 0713945W
     ]
   },
 };
@@ -10922,14 +11004,16 @@ function openOfflineEditor(section){
   const sch=OFF_SCHEMAS[section];
   if(!sch)return;
   _offSection=section;
-  document.getElementById('offEditTitle').textContent='▸ OFFLINE — '+sch.title;
-  document.getElementById('offEditModal').style.width=section==='mrvac'?'min(1180px,97vw)':'';
+  document.getElementById('offEditTitle').textContent='? OFFLINE ? '+sch.title;
+  const modal=document.getElementById('offEditModal');
+  modal.style.width='';
+  modal.classList.toggle('mrvac-max', section==='mrvac');
   _offLoad(section,()=>{
     _offRender();
-    document.getElementById('offEditModal').style.display='flex';
+    modal.style.display='flex';
   });
 }
-function closeOffEditModal(){document.getElementById('offEditModal').style.display='none';}
+function closeOffEditModal(){const m=document.getElementById('offEditModal');m.style.display='none';m.classList.remove('mrvac-max');}
 
 function _offLoad(section,cb){
   // Cargar datos_offline.json (asíncrono con timeout 3s); si no existe o
@@ -10996,13 +11080,14 @@ function _offRender(){
   }
 }
 /** Editor MRVAC: un solo sector, gráfico grande y coordenadas HHMMSS. */
+/** Editor MRVAC: todos los sectores dibujados + edicion de uno + export lat/lon. */
 function _offRenderMrvac(){
   const list=document.getElementById('offEditList');
   const arr=_offData||[];
   if(!arr.length){
-    list.innerHTML='<div class="fr-empty">Sin sectores — usa ＋ AGREGAR SECTOR</div>'+
-      '<div style="text-align:center;margin-top:10px"><button class="fr-btn" onclick="offAdd()">＋ AGREGAR SECTOR</button> '+
-      '<button class="fr-btn save" onclick="offSave()">💾 GUARDAR EN ARCHIVO PRINCIPAL</button></div>';
+    list.innerHTML='<div class="fr-empty">Sin sectores - usa + AGREGAR SECTOR</div>'+
+      '<div style="text-align:center;margin-top:10px"><button class="fr-btn" onclick="offAdd()">+ AGREGAR SECTOR</button> '+
+      '<button class="fr-btn save" onclick="offSave()">GUARDAR EN ARCHIVO PRINCIPAL</button></div>';
     return;
   }
   if(_mrvacSel<0||_mrvacSel>=arr.length)_mrvacSel=0;
@@ -11010,13 +11095,21 @@ function _offRenderMrvac(){
   const it=arr[_mrvacSel];
   list.innerHTML=
     '<div class="fr-row mrvac-pick"><label>SECTOR A EDITAR</label>'+
-      '<select id="mrvacSectorSel" onchange="offMrvacSelect(this.value)">'+opts+'</select></div>'+
+      '<select id="mrvacSectorSel" onchange="offMrvacSelect(this.value)">'+opts+'</select>'+
+      '<label style="width:auto;margin-left:10px;color:#8a6a20;font-size:10px"><input type="checkbox" id="mrvacShowAll" checked onchange="offMrvacRedraw()"> Mostrar todos los sectores</label></div>'+
     _offMrvacFields(it,_mrvacSel)+
-    '<div class="mrvac-work"><div class="mrvac-canvas-wrap"><canvas id="mrvacBig" width="520" height="420"></canvas></div>'+
-      '<div class="mrvac-coords">'+_offMrvacCoordTable(it,_mrvacSel)+'</div></div>'+
-    '<div style="text-align:center;margin-top:10px"><button class="fr-btn" onclick="offAdd()">＋ AGREGAR SECTOR</button> '+
-      '<button class="fr-btn save" onclick="offSave()">💾 GUARDAR EN ARCHIVO PRINCIPAL</button></div>';
-  const cv=document.getElementById('mrvacBig');if(cv)_offMrvacDraw(cv,it);
+    '<div class="mrvac-work"><div class="mrvac-canvas-wrap"><canvas id="mrvacBig" width="1200" height="860"></canvas></div>'+
+      '<div class="mrvac-coords">'+_offMrvacCoordTable(it,_mrvacSel)+
+        '<div class="mrvac-actions">'+
+          '<button class="fr-btn" onclick="offMrvacCopySector()">COPIAR LAT/LON (SECTOR)</button>'+
+          '<button class="fr-btn" onclick="offMrvacCopyAll()">COPIAR LAT/LON (TODOS)</button>'+
+        '</div>'+
+        '<div class="mrvac-copybox"><div class="mrvac-coord-head">EXPORTAR (LAT / LON para planilla o TXT)</div>'+
+          '<textarea id="mrvacExport" readonly placeholder="Pulsa COPIAR LAT/LON..."></textarea></div>'+
+      '</div></div>'+
+    '<div style="text-align:center;margin-top:10px"><button class="fr-btn" onclick="offAdd()">+ AGREGAR SECTOR</button> '+
+      '<button class="fr-btn save" onclick="offSave()">GUARDAR EN ARCHIVO PRINCIPAL</button></div>';
+  offMrvacRedraw();
 }
 function _offMrvacFields(it,i){
   const inp=(f,label,val)=>'<div class="fr-row"><label>'+label+'</label><input type="text" value="'+_escAttr(val==null?'':val)+'" data-i="'+i+'" data-f="'+f+'" onchange="offEdit(this)"></div>';
@@ -11043,34 +11136,98 @@ function _offMrvacCoordTable(it,i){
 function _offMrvacDraw(cv,it){
   const ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
   ctx.clearRect(0,0,W,H);
-  ctx.fillStyle='rgba(4,12,22,.75)';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#07131d';ctx.fillRect(0,0,W,H);
+  const arr=_offData||[];
+  const showAll = !document.getElementById('mrvacShowAll') || document.getElementById('mrvacShowAll').checked;
+  // collect bounds from all (or selected)
+  let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9,any=false;
+  const list = showAll ? arr : [it];
+  list.forEach(z=>{ (z.vertices||[]).forEach(p=>{ if(!p||p.length<2) return; const x=+p[0],y=+p[1]; if(!Number.isFinite(x)||!Number.isFinite(y)) return; if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; any=true; }); });
+  if(!any){ctx.fillStyle='#8a6a20';ctx.font='14px Share Tech Mono,monospace';ctx.fillText('Sin vertices para dibujar',20,30);return;}
+  const pad=40, spanX=Math.max(1e-6,maxX-minX), spanY=Math.max(1e-6,maxY-minY);
+  const scale=Math.min((W-pad*2)/spanX,(H-pad*2)/spanY);
+  const ox=pad + ((W-pad*2)-spanX*scale)/2;
+  const oy=pad + ((H-pad*2)-spanY*scale)/2;
+  function P(p){ return [ox+(p[0]-minX)*scale, H-(oy+(p[1]-minY)*scale)]; }
+
+  // grid
   ctx.strokeStyle='rgba(240,192,64,.07)';ctx.lineWidth=1;
-  for(let x=40;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
-  for(let y=40;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-  ctx.fillStyle='#8a6a20';ctx.font='11px monospace';
-  ctx.fillText(String(it.name||'SECTOR')+'  ·  '+(it.alt||'SIN MÍNIMO'),12,18);
-  const vs=it.vertices||[];
-  if(!vs.length){ctx.fillStyle='#2a6080';ctx.font='12px monospace';ctx.fillText('sin vértices — pulsa ＋ VÉRTICE',12,H/2);return;}
-  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-  vs.forEach(v=>{minX=Math.min(minX,v[0]);maxX=Math.max(maxX,v[0]);minY=Math.min(minY,v[1]);maxY=Math.max(maxY,v[1]);});
-  const padL=54,padR=28,padT=34,padB=34;
-  const spanX=(maxX-minX)||1,spanY=(maxY-minY)||1;
-  const scale=Math.min((W-padL-padR)/spanX,(H-padT-padB)/spanY);
-  const ox=padL+((W-padL-padR)-spanX*scale)/2,oy=padT+((H-padT-padB)-spanY*scale)/2;
-  const px=v=>ox+(v[0]-minX)*scale,py=v=>H-oy-(v[1]-minY)*scale;
-  ctx.beginPath();
-  vs.forEach((v,i)=>{const X=px(v),Y=py(v);if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);});
-  ctx.closePath();
-  ctx.fillStyle=it.fill||'rgba(0,180,90,.10)';ctx.fill();
-  ctx.strokeStyle=it.stroke||'rgba(0,200,100,.65)';ctx.lineWidth=2;ctx.stroke();
-  vs.forEach((v,i)=>{
-    const X=px(v),Y=py(v);
-    ctx.beginPath();ctx.arc(X,Y,4,0,Math.PI*2);ctx.fillStyle='#f0c040';ctx.fill();
-    ctx.strokeStyle='#02090f';ctx.lineWidth=1;ctx.stroke();
-    const label=String(i+1);
-    ctx.font='bold 13px monospace';ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.9)';
-    ctx.strokeText(label,X-22,Y+4);ctx.fillStyle='#ffe08a';ctx.fillText(label,X-22,Y+4);
+  for(let gx=Math.ceil(minX/10)*10; gx<=maxX; gx+=10){ const x=ox+(gx-minX)*scale; ctx.beginPath(); ctx.moveTo(x,pad); ctx.lineTo(x,H-pad); ctx.stroke(); }
+  for(let gy=Math.ceil(minY/10)*10; gy<=maxY; gy+=10){ const y=H-(oy+(gy-minY)*scale); ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(W-pad,y); ctx.stroke(); }
+
+  // draw all sectors (dim)
+  list.forEach(z=>{
+    const vs=z.vertices||[]; if(vs.length<2) return;
+    const sel = (z===it);
+    ctx.beginPath();
+    vs.forEach((p,i)=>{ const pt=P(p); if(i===0)ctx.moveTo(pt[0],pt[1]); else ctx.lineTo(pt[0],pt[1]); });
+    ctx.closePath();
+    ctx.fillStyle = sel ? (z.fill||'rgba(0,180,90,.10)') : 'rgba(0,180,90,.03)';
+    ctx.fill();
+    ctx.strokeStyle = sel ? (z.stroke||'#f0c040') : 'rgba(120,170,190,.35)';
+    ctx.lineWidth = sel ? 2.5 : 1;
+    ctx.stroke();
+    // label
+    let cx=0,cy=0,n=0; vs.forEach(p=>{ if(p&&p.length>=2){cx+=+p[0];cy+=+p[1];n++;} });
+    if(n>0){ const c=P([cx/n,cy/n]); ctx.fillStyle= sel ? '#ffe08a' : 'rgba(180,210,220,.55)'; ctx.font=(sel?'bold 13px':'10px')+' Share Tech Mono,monospace'; ctx.textAlign='center'; ctx.fillText((z.name||'')+(z.alt?(' '+z.alt):''), c[0], c[1]); ctx.textAlign='left'; }
   });
+
+  // draw selected vertices on top
+  const vs=(it&&it.vertices)||[];
+  vs.forEach((p,i)=>{
+    const pt=P(p);
+    ctx.fillStyle='#ffe08a'; ctx.beginPath(); ctx.arc(pt[0],pt[1],4,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#f0c040'; ctx.font='12px Share Tech Mono,monospace';
+    ctx.fillText(String(i+1), pt[0]+5, pt[1]-5);
+  });
+  // selected name
+  ctx.fillStyle='#f0c040'; ctx.font='bold 14px Share Tech Mono,monospace';
+  ctx.fillText((it&&it.name||'')+'  ('+vs.length+' pts)'+(showAll?'  [mostrando todos]':''), 12, 22);
+}
+
+function offMrvacRedraw(){
+  const cv=document.getElementById('mrvacBig');
+  const it=(_offData||[])[_mrvacSel];
+  if(cv&&it) _offMrvacDraw(cv,it);
+}
+
+function _offMrvacSectorText(it){
+  const vs=(it&&it.vertices)||[];
+  let out = (it.name||'SECTOR') + (it.alt?('  MIN '+it.alt):'') + '\n';
+  out += 'PTO\tLAT\tLON\n';
+  vs.forEach((p,i)=>{
+    const ll=offXYToLL(p[0],p[1]); const h=offLLToHMS(ll.lat,ll.lon);
+    out += (i+1)+'\t'+h.lat+'\t'+h.lon+'\n';
+  });
+  return out;
+}
+
+function offMrvacCopySector(){
+  const it=(_offData||[])[_mrvacSel]; if(!it) return;
+  const txt=_offMrvacSectorText(it);
+  const ta=document.getElementById('mrvacExport'); if(ta) ta.value=txt;
+  _offCopyText(txt,'Sector '+(it.name||'')+' copiado (LAT/LON).');
+}
+
+function offMrvacCopyAll(){
+  const arr=_offData||[]; if(!arr.length) return;
+  let txt='';
+  arr.forEach((it,idx)=>{
+    if(idx>0) txt += '\n';
+    txt += _offMrvacSectorText(it);
+  });
+  const ta=document.getElementById('mrvacExport'); if(ta) ta.value=txt;
+  _offCopyText(txt,'Todos los sectores copiados (LAT/LON).');
+}
+
+function _offCopyText(txt,okMsg){
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(()=>_offStatus('OK: '+okMsg,false)).catch(()=>_offCopyFallback(txt,okMsg));
+  } else { _offCopyFallback(txt,okMsg); }
+}
+function _offCopyFallback(txt,okMsg){
+  const ta=document.getElementById('mrvacExport');
+  if(ta){ ta.value=txt; ta.focus(); ta.select(); try{ document.execCommand('copy'); _offStatus('OK: '+okMsg,false); }catch(e){ _offStatus('Texto listo en el cuadro (Ctrl+C para copiar).',false); } }
 }
 function offMrvacSelect(v){
   const i=parseInt(v,10);
@@ -11089,7 +11246,7 @@ function offMrvacVertEdit(inp){
   const ll=offXYToLL(p[0],p[1]),h=offLLToHMS(ll.lat,ll.lon);
   const set=(k,val)=>{const el=tr.querySelector('input[data-f="'+k+'"]');if(el)el.value=val;};
   set('latH',h.lat);set('lonH',h.lon);
-  const cv=document.getElementById('mrvacBig');if(cv)_offMrvacDraw(cv,it);
+  offMrvacRedraw();
 }
 function offMrvacVertAdd(){
   const it=_offData[_mrvacSel];if(!it)return;
@@ -11183,7 +11340,7 @@ function offEdit(inp){
   if(_offSection==='mrvac'&&f==='alt')it.altEdited=true;
   // refrescar vista previa si la sección la tiene
   if(_offSection==='mrvac'){
-    const cv=document.getElementById('mrvacBig');if(cv)_offMrvacDraw(cv,it);
+    offMrvacRedraw();
     if(f==='name'){
       const opt=document.querySelector('#mrvacSectorSel option[value="'+i+'"]');
       if(opt)opt.textContent=it.name||('SECTOR '+(i+1));
@@ -15422,7 +15579,7 @@ function closeNvd(){
     fetch('/api/session',{cache:'no-store',credentials:'same-origin'})
       .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
       .then(function(j){
-        if(j&&j.authenticated){hideLogin();showDevModal();console.log('[LOGIN] sesi?n ya autenticada');}{hideLogin();console.log('[LOGIN] sesión ya autenticada');}
+        if(j&&j.authenticated){hideLogin();showDevModal();console.log('[LOGIN] sesion ya autenticada');}
         else{staticMode=false;btn.disabled=false;showLogin();focusUser();}
       })
       .catch(function(){
@@ -15493,18 +15650,243 @@ function closeNvd(){
 
 
 
+
 <script>
-// Force device menu to appear after login (fallback, in case the automatic path did not run)
-setTimeout(function(){
-  var loginModal = document.getElementById('loginModal');
-  var devModal = document.getElementById('devModal');
-  if(loginModal && loginModal.style.display !== 'none'){
-    loginModal.style.display = 'none';
+/* ============================================================================
+   RADAR FX ENGINE — capa visual aditiva y togglable sobre #rc (2D Canvas)
+   6 mejoras: geometria procedural, texturas PBR, dispersion atmosferica,
+   nubes volumetricas / radar meteorologico (funcion nueva), particulas GPU,
+   desenfoque de movimiento.
+   Aislada: solo LEE estado global del radar; nunca modifica dibujo ni logica.
+   ============================================================================ */
+(function(){
+  'use strict';
+  if(window.RadarFX){return;}
+
+  var KEY='radar_fx_v2';
+  var DEF={enabled:true,geom:true,pbr:true,particles:true,blur:true};
+  var S={};
+  try{var raw=localStorage.getItem(KEY);S=raw?Object.assign({},DEF,JSON.parse(raw)):Object.assign({},DEF);}
+  catch(e){S=Object.assign({},DEF);}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+
+  // ---- util: value noise + fBm (determinista, sin dependencias) ----
+  var PERM=new Uint8Array(512);
+  (function(){var p=new Uint8Array(256),i,j,t;for(i=0;i<256;i++)p[i]=i;
+    for(i=255;i>0;i--){j=(Math.imul(i,1103515245)+12345)&255;t=p[i];p[i]=p[j];p[j]=t;}
+    for(i=0;i<512;i++)PERM[i]=p[i&255];})();
+  function fade(t){return t*t*t*(t*(t*6-15)+10);}
+  function lerp(a,b,t){return a+(b-a)*t;}
+  function grad(h,x,y){switch(h&7){case 0:return x+y;case 1:return -x+y;case 2:return x-y;case 3:return -x-y;
+    case 4:return x;case 5:return -x;case 6:return y;default:return -y;}}
+  function noise(x,y){
+    var X=Math.floor(x)&255,Y=Math.floor(y)&255,xf=x-Math.floor(x),yf=y-Math.floor(y);
+    var u=fade(xf),v=fade(yf);
+    var aa=PERM[PERM[X]+Y],ab=PERM[PERM[X]+Y+1],ba=PERM[PERM[X+1]+Y],bb=PERM[PERM[X+1]+Y+1];
+    return lerp(lerp(grad(aa,xf,yf),grad(ba,xf-1,yf),u),lerp(grad(ab,xf,yf-1),grad(bb,xf-1,yf-1),u),v);
   }
-  if(devModal){
-    devModal.style.display = 'flex';
+  function fbm(x,y,oct){var s=0,a=.5,f=1,n=0;for(var i=0;i<oct;i++){s+=a*noise(x*f,y*f);n+=a;a*=.5;f*=2.03;}return s/n;}
+
+  // ---- estado interno ----
+  var cv=null,ctx=null,_DPR=1,_W=0,_H=0;
+  var terrainCache=null,terrainKey='';
+  var sprite=null;                 // atlas de sprites de particulas (offscreen = GPU-composited)
+  var particles=[],lastTs=0,sweepAng=0;
+  var rafId=null,started=false;
+
+  function g(name){try{return eval(name);}catch(e){return undefined;}}
+  function w2x(x){var CX=g('CX'),panX=g('panX'),nm=g('nmPx');return CX+(x-panX)*nm(1);}
+  function w2y(y){var CY=g('CY'),panY=g('panY'),nm=g('nmPx');return CY-(y-panY)*nm(1);}
+
+  function ensureCanvas(){
+    if(cv&&document.getElementById('fxCanvas')===cv)return true;
+    cv=document.getElementById('fxCanvas');
+    if(!cv)return false;
+    ctx=cv.getContext('2d');
+    return !!ctx;
   }
-}, 300);
+  function resize(){
+    if(!ensureCanvas())return;
+    var rc=document.getElementById('rc');
+    _DPR=g('DPR')||1;_W=g('W')||window.innerWidth;_H=g('H')||window.innerHeight;
+    var pw=Math.max(1,Math.round(_W*_DPR)),ph=Math.max(1,Math.round(_H*_DPR));
+    if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
+    cv.style.display=(S.enabled?'block':'none');
+    terrainKey='';
+  }
+
+  // ---- sprite de brillo pre-renderizado (blit rapido, estilo GPU) ----
+  function buildSprite(){
+    if(sprite)return;
+    var c=document.createElement('canvas');c.width=c.height=64;
+    var x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);
+    gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(180,240,255,.75)');
+    gr.addColorStop(.6,'rgba(60,180,255,.22)');gr.addColorStop(1,'rgba(0,120,255,0)');
+    x.fillStyle=gr;x.fillRect(0,0,64,64);sprite=c;
+  }
+
+  // ---- 1) GEOMETRIA PROCEDURAL: relieve/hillshade + curvas de nivel ----
+  function buildTerrain(){
+    var c=document.createElement('canvas');c.width=Math.max(1,Math.round(_W));c.height=Math.max(1,Math.round(_H));
+    var x=c.getContext('2d');
+    var step=14,scale=0.0065;
+    // luz direccional NW (PBR-like normal shading del relieve)
+    var lx=-0.62,ly=-0.78;
+    for(var py=0;py<c.height;py+=step){
+      for(var px=0;px<c.width;px+=step){
+        var nx=px*scale,ny=py*scale;
+        var h0=fbm(nx,ny,4);
+        var hx=fbm(nx+0.06,ny,4),hy=fbm(nx,ny+0.06,4);
+        var dx=(hx-h0)*9,dy=(hy-h0)*9;
+        var nz=1/Math.sqrt(dx*dx+dy*dy+1),nxn=dx*nz,nyn=dy*nz;
+        var diff=Math.max(0,nxn*lx+nyn*ly+nz*0.55);
+        // solo relieve sobre tierra (este del radar, costa ~ x>0.35W) y tenue
+        var land=Math.min(1,Math.max(0,(px/c.width-0.34)*3.2));
+        var a=land*diff*0.085;
+        if(a>0.004){
+          x.fillStyle='rgba(120,175,205,'+a.toFixed(3)+')';
+          x.fillRect(px,py,step,step);
+        }
+        // curvas de nivel procedurales (isolneas suaves)
+        var band=Math.abs(((h0*6)%1)-0.5);
+        if(land>0.25&&band<0.035){
+          x.fillStyle='rgba(90,150,185,'+(land*0.055).toFixed(3)+')';
+          x.fillRect(px,py,step,step);
+        }
+      }
+    }
+    return c;
+  }
+  function drawGeom(){
+    if(!S.geom)return;
+    var key=_W+'x'+_H+'|'+g('panX')+'|'+g('panY')+'|'+g('currentScale');
+    if(key!==terrainKey||!terrainCache){terrainCache=buildTerrain();terrainKey=key;}
+    ctx.save();ctx.globalCompositeOperation='screen';
+    ctx.drawImage(terrainCache,0,0,_W,_H);
+    ctx.restore();
+  }
+
+  // ---- 2) TEXTURAS PBR: iluminacion direccional + bloom emisivo ----
+  function drawPBR(){
+    if(!S.pbr)return;
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    // clave direccional suave (material del tubo/scope)
+    var g1=ctx.createRadialGradient(_W*0.32,_H*0.28,0,_W*0.32,_H*0.28,Math.max(_W,_H)*0.72);
+    g1.addColorStop(0,'rgba(40,110,150,0.055)');g1.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g1;ctx.fillRect(0,0,_W,_H);
+    // bloom emisivo en blips activos (specular-like)
+    buildSprite();
+    var ac=g('aircraft')||[];
+    for(var i=0;i<ac.length;i++){
+      var a=ac[i];if(a.landed)continue;
+      var sx=w2x(a.x),sy=w2y(a.y);
+      if(sx<-40||sx>_W+40||sy<-40||sy>_H+40)continue;
+      var r=a.sel?26:15;
+      ctx.globalAlpha=a.sel?0.42:0.22;
+      ctx.drawImage(sprite,sx-r,sy-r,r*2,r*2);
+    }
+    ctx.globalAlpha=1;ctx.restore();
+  }
+
+  // ---- 5) PARTICULAS EN GPU: sprite atlas + blending aditivo ----
+  function spawnParticles(){
+    var CX=g('CX')||_W/2,CY=g('CY')||_H/2,R=Math.min(_W,_H)*0.46;
+    var want=70;
+    while(particles.length<want){
+      var ang=Math.random()*Math.PI*2,rad=Math.sqrt(Math.random())*R;
+      particles.push({a:ang,r:rad,v:0.4+Math.random()*1.1,sz:2+Math.random()*4,ph:Math.random()*6.28});
+    }
+    if(particles.length>want)particles.length=want;
+  }
+  function drawParticles(dt){
+    if(!S.particles)return;
+    buildSprite();spawnParticles();
+    var CX=g('CX')||_W/2,CY=g('CY')||_H/2;
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    // barrido de fósforo (6s/rev, sincronizado con RADAR_REFRESH_MS)
+    sweepAng=(sweepAng+dt*0.0010472)%(Math.PI*2);
+    var R=Math.min(_W,_H)*0.48;
+    var wedge=ctx.createRadialGradient(CX,CY,0,CX,CY,R);
+    wedge.addColorStop(0,'rgba(0,230,255,0.05)');wedge.addColorStop(1,'rgba(0,230,255,0)');
+    ctx.save();ctx.translate(CX,CY);ctx.rotate(sweepAng);
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,R,-0.28,0);ctx.closePath();
+    ctx.fillStyle=wedge;ctx.fill();ctx.restore();
+    // particulas aditivas
+    for(var i=0;i<particles.length;i++){
+      var p=particles[i];p.a+=dt*0.00012*p.v;p.ph+=dt*0.002;
+      var x=CX+Math.cos(p.a)*p.r,y=CY+Math.sin(p.a)*p.r;
+      var tw=0.35+0.35*Math.sin(p.ph),s=p.sz*(S.wx?1.5:1);
+      ctx.globalAlpha=tw*0.30;
+      ctx.drawImage(sprite,x-s,y-s,s*2,s*2);
+    }
+    ctx.globalAlpha=1;ctx.restore();
+  }
+
+  // ---- 6) DESENFOQUE DE MOVIMIENTO: estela vectorial por velocidad ----
+  function drawMotionBlur(){
+    if(!S.blur)return;
+    var ac=g('aircraft')||[];
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    for(var i=0;i<ac.length;i++){
+      var a=ac[i];if(a.landed)continue;
+      var h=(a.hdg||0)*Math.PI/180;
+      var vx=Math.sin(h),vy=-Math.cos(h);
+      var spd=Math.min(1.6,Math.max(0.3,(a.gspd||a.spd||250)/300));
+      var sx=w2x(a.x),sy=w2y(a.y);
+      if(sx<-60||sx>_W+60||sy<-60||sy>_H+60)continue;
+      for(var k=1;k<=5;k++){
+        var d=k*4.5*spd,al=(0.16*(1-k/6));
+        ctx.fillStyle='rgba(120,235,255,'+al.toFixed(3)+')';
+        ctx.beginPath();ctx.arc(sx-vx*d,sy-vy*d,Math.max(1,3.2-k*0.4),0,6.283);ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---- loop propio, desacoplado del frame() del radar ----
+  function tick(ts){
+    rafId=requestAnimationFrame(tick);
+    if(!S.enabled||!ensureCanvas())return;
+    try{
+      var dt=lastTs?Math.min(80,ts-lastTs):16;lastTs=ts;
+      if(_W!==(g('W')||window.innerWidth)||_H!==(g('H')||window.innerHeight)||_DPR!==(g('DPR')||1))resize();
+      ctx.setTransform(_DPR,0,0,_DPR,0,0);
+      ctx.clearRect(0,0,_W,_H);
+      drawGeom();drawParticles(dt);drawPBR();drawMotionBlur();
+    }catch(e){/* nunca interrumpe el radar */}
+  }
+  function start(){
+    if(started)return;started=true;
+    resize();rafId=requestAnimationFrame(tick);
+    window.addEventListener('resize',resize);
+  }
+
+  // ---- API publica + controles ----
+  window.RadarFX={
+    start:start,resize:resize,
+    get:function(k){return S[k];},
+    set:function(k,v){S[k]=!!v;save();resize();syncUI();},
+    toggle:function(k){this.set(k,!S[k]);},
+    state:function(){return Object.assign({},S);}
+  };
+  function syncUI(){
+    var m=document.getElementById('fxMaster');if(m)m.className='cfg-mini'+(S.enabled?' on':'');
+    ['geom','pbr','particles','blur'].forEach(function(k){
+      var el=document.getElementById('fx_'+k);if(el)el.className='cfg-mini'+(S[k]?' on':'');
+    });
+  }
+  window.toggleFxPanel=function(){
+    var p=document.getElementById('fxPanel');if(!p)return;
+    p.style.display=(p.style.display==='none'?'block':'none');syncUI();
+  };
+  window.fxSet=function(k,v){window.RadarFX.set(k,v);};
+  window.fxToggle=function(k){window.RadarFX.toggle(k);};
+
+  // arranque diferido (tras cargar el DOM y el radar)
+  function boot(){try{start();syncUI();}catch(e){}}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);
+  else setTimeout(boot,0);
+})();
 </script>
 
 <div id="latlonHud" style="display: none;"><div class="ll1"></div></div><div id="latlonCross" style="display: none;"><i></i><b></b></div></body></html>
